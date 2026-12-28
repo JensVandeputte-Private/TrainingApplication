@@ -1,0 +1,964 @@
+[
+ {
+  "id": "full-body-3",
+  "sort": 1,
+  "name": "Full body · 3 dagen",
+  "days_per_week": 3,
+  "level": "Beginner",
+  "source": "Gebaseerd op de klassieke full body-opbouw (StrengthLog, Built With Science)",
+  "description": "Elke training je hele lichaam, 3 keer per week (bv. ma-wo-vr). Ideaal om te starten of als je weinig tijd hebt: elke spier wordt 3x per week getraind.",
+  "days": [
+   {
+    "name": "Full body A",
+    "focus": "Squat & duwen",
+    "x": [
+     {
+      "ref": "Leg_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 150,
+      "t": "Hoofdoefening onderlichaam."
+     },
+     {
+      "ref": "Dumbbell_Bench_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Seated_Cable_Rows",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Seated_Leg_Curl",
+      "s": 2,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Side_Lateral_Raise",
+      "s": 2,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Crunch",
+      "s": 2,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Full body B",
+    "focus": "Heupscharnier & trekken",
+    "x": [
+     {
+      "ref": "Romanian_Deadlift",
+      "s": 3,
+      "r": "8-10",
+      "rest": 150,
+      "t": "Heupen naar achter, rug recht."
+     },
+     {
+      "ref": "Wide-Grip_Lat_Pulldown",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Dumbbell_Shoulder_Press",
+      "s": 3,
+      "r": "8-10",
+      "rest": 120
+     },
+     {
+      "ref": "Dumbbell_Lunges",
+      "s": 2,
+      "r": "10 per been",
+      "rest": 90
+     },
+     {
+      "ref": "Triceps_Pushdown",
+      "s": 2,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Bicep_Curl",
+      "s": 2,
+      "r": "10-12",
+      "rest": 60
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Full body C",
+    "focus": "Machines & pump",
+    "x": [
+     {
+      "ref": "Hack_Squat",
+      "s": 3,
+      "r": "8-12",
+      "rest": 150
+     },
+     {
+      "ref": "Incline_Dumbbell_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "One-Arm_Dumbbell_Row",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Barbell_Glute_Bridge",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Face_Pull",
+      "s": 2,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Hanging_Leg_Raise",
+      "s": 2,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "upper-lower-4",
+  "sort": 2,
+  "name": "Upper/Lower · 4 dagen",
+  "days_per_week": 4,
+  "level": "Beginner tot gemiddeld",
+  "source": "Klassieke 4-daagse upper/lower split; je huidige schema",
+  "description": "Twee keer bovenlichaam en twee keer onderlichaam per week. Elke spier 2x per week, met genoeg herstel. Sterk voor vetverlies met behoud van spiermassa.",
+  "days": [
+   {
+    "name": "Upper A",
+    "focus": "Borst & rug",
+    "x": [
+     {
+      "ref": "Dumbbell_Bench_Press",
+      "s": 3,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Wide-Grip_Lat_Pulldown",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Incline_Dumbbell_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Seated_Cable_Rows",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Side_Lateral_Raise",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Bicep_Curl",
+      "s": 3,
+      "r": "10-12",
+      "rest": 0,
+      "t": "Superset met triceps."
+     },
+     {
+      "ref": "Triceps_Pushdown",
+      "s": 3,
+      "r": "10-15",
+      "rest": 75
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Lower A",
+    "focus": "Quadriceps",
+    "x": [
+     {
+      "ref": "Hack_Squat",
+      "s": 4,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Stiff-Legged_Dumbbell_Deadlift",
+      "s": 3,
+      "r": "8-10",
+      "rest": 120
+     },
+     {
+      "ref": "Split_Squat_with_Dumbbells",
+      "s": 3,
+      "r": "8-10 per been",
+      "rest": 90
+     },
+     {
+      "ref": "Leg_Extensions",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Seated_Leg_Curl",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Standing_Calf_Raises",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Crunch",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Upper B",
+    "focus": "Schouders & rug",
+    "x": [
+     {
+      "ref": "Dumbbell_Shoulder_Press",
+      "s": 3,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "One-Arm_Dumbbell_Row",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Leverage_Chest_Press",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Close-Grip_Front_Lat_Pulldown",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Reverse_Machine_Flyes",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Hammer_Curls",
+      "s": 3,
+      "r": "10-12",
+      "rest": 0,
+      "t": "Superset met triceps."
+     },
+     {
+      "ref": "Cable_Rope_Overhead_Triceps_Extension",
+      "s": 3,
+      "r": "10-15",
+      "rest": 75
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "30 sec hard, 60 sec rustig.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Lower B",
+    "focus": "Bilspieren & hamstrings",
+    "x": [
+     {
+      "ref": "Barbell_Glute_Bridge",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Leg_Press",
+      "s": 3,
+      "r": "10-12",
+      "rest": 120,
+      "t": "Voeten hoog en breed."
+     },
+     {
+      "ref": "Lying_Leg_Curls",
+      "s": 3,
+      "r": "10-12",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Lunges",
+      "s": 3,
+      "r": "10 per been",
+      "rest": 90
+     },
+     {
+      "ref": "Thigh_Abductor",
+      "s": 3,
+      "r": "15-20",
+      "rest": 60
+     },
+     {
+      "ref": "Seated_Calf_Raise",
+      "s": 3,
+      "r": "15-20",
+      "rest": 60
+     },
+     {
+      "ref": "Hanging_Leg_Raise",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Hyperextensions_Back_Extensions",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60,
+      "t": "Als laatste, bilspieren aanspannen."
+     },
+     {
+      "ref": "Bicycling_Stationary",
+      "s": 1,
+      "r": "10 min",
+      "rest": 0,
+      "t": "Stevig tempo: je kan nog net praten.",
+      "c": true,
+      "alts": [
+       "Incline walk",
+       "Roeier",
+       "Crosstrainer"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "phul-4",
+  "sort": 3,
+  "name": "PHUL · 4 dagen",
+  "days_per_week": 4,
+  "level": "Gemiddeld",
+  "source": "Gebaseerd op PHUL (Power Hypertrophy Upper Lower) van Brandon Campbell",
+  "description": "Upper/lower met twee \"kracht\"-dagen (zwaar, weinig herhalingen) en twee \"volume\"-dagen (meer herhalingen). Goed als je sterker én groter wil worden.",
+  "days": [
+   {
+    "name": "Upper kracht",
+    "focus": "Zwaar duwen & trekken",
+    "x": [
+     {
+      "ref": "Barbell_Bench_Press_-_Medium_Grip",
+      "s": 4,
+      "r": "3-5",
+      "rest": 180
+     },
+     {
+      "ref": "Bent_Over_Barbell_Row",
+      "s": 4,
+      "r": "3-5",
+      "rest": 180
+     },
+     {
+      "ref": "Dumbbell_Shoulder_Press",
+      "s": 3,
+      "r": "6-8",
+      "rest": 120
+     },
+     {
+      "ref": "Wide-Grip_Lat_Pulldown",
+      "s": 3,
+      "r": "6-10",
+      "rest": 120
+     },
+     {
+      "ref": "EZ-Bar_Curl",
+      "s": 2,
+      "r": "6-10",
+      "rest": 90
+     },
+     {
+      "ref": "EZ-Bar_Skullcrusher",
+      "s": 2,
+      "r": "6-10",
+      "rest": 90
+     }
+    ]
+   },
+   {
+    "name": "Lower kracht",
+    "focus": "Zwaar squat & deadlift",
+    "x": [
+     {
+      "ref": "Barbell_Squat",
+      "s": 4,
+      "r": "3-5",
+      "rest": 180
+     },
+     {
+      "ref": "Barbell_Deadlift",
+      "s": 3,
+      "r": "3-5",
+      "rest": 180
+     },
+     {
+      "ref": "Leg_Press",
+      "s": 3,
+      "r": "10-15",
+      "rest": 120
+     },
+     {
+      "ref": "Lying_Leg_Curls",
+      "s": 3,
+      "r": "6-10",
+      "rest": 90
+     },
+     {
+      "ref": "Standing_Calf_Raises",
+      "s": 4,
+      "r": "6-10",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Upper volume",
+    "focus": "Pump bovenlichaam",
+    "x": [
+     {
+      "ref": "Incline_Dumbbell_Press",
+      "s": 4,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Butterfly",
+      "s": 3,
+      "r": "8-12",
+      "rest": 60
+     },
+     {
+      "ref": "Seated_Cable_Rows",
+      "s": 4,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "One-Arm_Dumbbell_Row",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Side_Lateral_Raise",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Hammer_Curls",
+      "s": 3,
+      "r": "8-12",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Rope_Overhead_Triceps_Extension",
+      "s": 3,
+      "r": "8-12",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Lower volume",
+    "focus": "Pump onderlichaam",
+    "x": [
+     {
+      "ref": "Hack_Squat",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Dumbbell_Lunges",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Leg_Extensions",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Seated_Leg_Curl",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Seated_Calf_Raise",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Crunch",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ppl-3",
+  "sort": 4,
+  "name": "Push/Pull/Legs · 3 of 6 dagen",
+  "days_per_week": 3,
+  "level": "Gemiddeld",
+  "source": "Klassieke push/pull/legs-split (zoals Reddit PPL, 6 dagen)",
+  "description": "Duwen (borst, schouders, triceps), trekken (rug, biceps) en benen. 3 dagen = elke spier 1x per week; doe de cyclus 2x voor 6 dagen per week en elke spier 2x.",
+  "days": [
+   {
+    "name": "Push",
+    "focus": "Borst, schouders, triceps",
+    "x": [
+     {
+      "ref": "Dumbbell_Bench_Press",
+      "s": 4,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Dumbbell_Shoulder_Press",
+      "s": 3,
+      "r": "8-10",
+      "rest": 120
+     },
+     {
+      "ref": "Incline_Dumbbell_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Side_Lateral_Raise",
+      "s": 4,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Triceps_Pushdown",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Rope_Overhead_Triceps_Extension",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Pull",
+    "focus": "Rug, achterkant schouder, biceps",
+    "x": [
+     {
+      "ref": "Wide-Grip_Lat_Pulldown",
+      "s": 4,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Seated_Cable_Rows",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "One-Arm_Dumbbell_Row",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Face_Pull",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Bicep_Curl",
+      "s": 3,
+      "r": "10-12",
+      "rest": 60
+     },
+     {
+      "ref": "Hammer_Curls",
+      "s": 3,
+      "r": "10-12",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Legs",
+    "focus": "Benen & core",
+    "x": [
+     {
+      "ref": "Hack_Squat",
+      "s": 4,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Romanian_Deadlift",
+      "s": 3,
+      "r": "8-10",
+      "rest": 150
+     },
+     {
+      "ref": "Leg_Press",
+      "s": 3,
+      "r": "10-12",
+      "rest": 120
+     },
+     {
+      "ref": "Seated_Leg_Curl",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Standing_Calf_Raises",
+      "s": 4,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Hanging_Leg_Raise",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pplul-5",
+  "sort": 5,
+  "name": "PPL + Upper/Lower · 5 dagen",
+  "days_per_week": 5,
+  "level": "Gemiddeld tot gevorderd",
+  "source": "PPLUL-hybride (o.a. Built With Science, Boostcamp)",
+  "description": "Push, Pull, Legs, Upper, Lower: elke spier 2x per week, met een rustdag in het midden. Meer volume, voor als je 5 dagen kan trainen.",
+  "days": [
+   {
+    "name": "Push",
+    "focus": "Borst, schouders, triceps",
+    "x": [
+     {
+      "ref": "Dumbbell_Bench_Press",
+      "s": 3,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Dumbbell_Shoulder_Press",
+      "s": 3,
+      "r": "8-10",
+      "rest": 120
+     },
+     {
+      "ref": "Butterfly",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     },
+     {
+      "ref": "Side_Lateral_Raise",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Triceps_Pushdown",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Pull",
+    "focus": "Rug & biceps",
+    "x": [
+     {
+      "ref": "Wide-Grip_Lat_Pulldown",
+      "s": 3,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Seated_Cable_Rows",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "Face_Pull",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Bicep_Curl",
+      "s": 3,
+      "r": "10-12",
+      "rest": 60
+     },
+     {
+      "ref": "Hammer_Curls",
+      "s": 2,
+      "r": "10-12",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Legs",
+    "focus": "Quadriceps & core",
+    "x": [
+     {
+      "ref": "Hack_Squat",
+      "s": 4,
+      "r": "6-10",
+      "rest": 150
+     },
+     {
+      "ref": "Leg_Press",
+      "s": 3,
+      "r": "10-12",
+      "rest": 120
+     },
+     {
+      "ref": "Leg_Extensions",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Standing_Calf_Raises",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Crunch",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Upper",
+    "focus": "Bovenlichaam",
+    "x": [
+     {
+      "ref": "Incline_Dumbbell_Press",
+      "s": 3,
+      "r": "8-12",
+      "rest": 120
+     },
+     {
+      "ref": "One-Arm_Dumbbell_Row",
+      "s": 3,
+      "r": "8-12",
+      "rest": 90
+     },
+     {
+      "ref": "Leverage_Chest_Press",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Close-Grip_Front_Lat_Pulldown",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Reverse_Machine_Flyes",
+      "s": 3,
+      "r": "12-15",
+      "rest": 60
+     },
+     {
+      "ref": "Cable_Rope_Overhead_Triceps_Extension",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     }
+    ]
+   },
+   {
+    "name": "Lower",
+    "focus": "Bilspieren & hamstrings",
+    "x": [
+     {
+      "ref": "Romanian_Deadlift",
+      "s": 3,
+      "r": "8-10",
+      "rest": 150
+     },
+     {
+      "ref": "Barbell_Glute_Bridge",
+      "s": 3,
+      "r": "10-12",
+      "rest": 90
+     },
+     {
+      "ref": "Lying_Leg_Curls",
+      "s": 3,
+      "r": "10-12",
+      "rest": 60
+     },
+     {
+      "ref": "Dumbbell_Lunges",
+      "s": 3,
+      "r": "10 per been",
+      "rest": 90
+     },
+     {
+      "ref": "Seated_Calf_Raise",
+      "s": 3,
+      "r": "15-20",
+      "rest": 60
+     },
+     {
+      "ref": "Hanging_Leg_Raise",
+      "s": 3,
+      "r": "10-15",
+      "rest": 60
+     }
+    ]
+   }
+  ]
+ }
+]

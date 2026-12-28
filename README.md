@@ -26,7 +26,7 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 ## Online zetten met GitHub Pages
 
 1. Zet deze map in een GitHub-repository.
-2. Ga naar **Settings → Pages**. Kies bij *Source* **Deploy from a branch**, en dan **main** en **/ (root)**.
+2. Ga naar **Settings → Pages** en kies bij *Source* **GitHub Actions**.
 3. Na een minuutje staat de app op `https://<jouw-gebruikersnaam>.github.io/<repo-naam>/`.
 
 ## Installeren op Android
@@ -49,3 +49,19 @@ Pas je een bestand aan, verhoog dan ook `VERSIE` in `sw.js` (bv. `trainingsapp-v
 - Synchronisatie tussen toestellen, via een gratis database zoals Supabase
 - Een Strava-koppeling. Daarvoor is een klein stukje server nodig, bv. een Cloudflare Worker, om veilig met Strava te praten.
 - Voortgangsfoto's
+
+## Werken met staging
+
+Er zijn twee branches, en elke push zet die versie automatisch online (`.github/workflows/deploy.yml`):
+
+| Branch | Adres | Gegevens |
+| --- | --- | --- |
+| `main` | `/TrainingApplication/` | je echte trainingen |
+| `staging` | `/TrainingApplication/staging/` | aparte testdatabase, oranje balk |
+
+Zo werk je:
+
+1. Wijzigingen gaan eerst naar **staging**. Test ze op je gsm via het staging-adres.
+2. Is alles goed? Maak op GitHub een **pull request van staging naar main** en merge die. Je echte app krijgt dan de update.
+
+De testversie heeft een eigen database en cache, en kan dus nooit aan je echte trainingen komen. Wil je echte gegevens testen? Zet dan een backup terug in de staging-app.

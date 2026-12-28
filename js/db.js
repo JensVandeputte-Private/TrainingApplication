@@ -8,7 +8,11 @@
 //   activity  = stappen en cardio
 //   kv        = losse instellingen (key -> value), bv. je schema en je half ingevulde training
 
-const NAME = 'trainingsapp';
+// Staging (de testversie op /staging/) krijgt een eigen database,
+// zodat testen nooit aan je echte trainingen komt. Beide versies draaien namelijk
+// op hetzelfde domein, en een browser deelt de opslag per domein.
+export const IS_STAGING = location.pathname.includes('/staging/');
+const NAME = IS_STAGING ? 'trainingsapp-staging' : 'trainingsapp';
 const VERSION = 1;
 const STORES = ['sessions', 'body', 'activity'];
 let dbPromise = null;

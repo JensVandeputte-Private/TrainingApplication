@@ -50,7 +50,7 @@ function ask(msg, yes = 'Ja') {
   });
 }
 function flash(msg) { $('#status').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(setStatus, 4000); }
-function setStatus() { $('#status').textContent = `Bewaard op dit toestel · ${sessions.length} trainingen`; }
+function setStatus() { $('#status').textContent = `${db.IS_STAGING ? 'STAGING · testgegevens · ' : ''}Bewaard op dit toestel · ${sessions.length} trainingen`; }
 
 /* ---------- 2. gegevens ---------- */
 let plan;                 // je schema: { days: [...] }
@@ -453,6 +453,10 @@ $('#tStop').addEventListener('click', () => { clearInterval(tInt); $('#timer').c
 addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout(() => { if (view !== 'train' && view !== 'plan') render(); }, 200); });
 
 (async () => {
+  if (db.IS_STAGING) {               // testversie: oranje balk, zodat je ze niet verwart
+    document.body.classList.add('staging');
+    document.querySelector('meta[name=theme-color]').content = '#ff6a1f';
+  }
   await loadAll();
   show('train'); setStatus();
   db.askPersistent();

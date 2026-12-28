@@ -29,6 +29,7 @@ button { cursor: pointer; border: 0; border-radius: 12px; min-height: 44px; }
 /* bovenbalk */
 .top { background: var(--blue); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; }
 .top h1 { font-size: 30px; }
+body.staging .top { background: var(--acc); }
 #status { margin: 2px 0 0; font-size: 13px; color: #d5ddff; min-height: 18px; }
 
 main { max-width: 720px; margin: 0 auto; padding: 12px 16px calc(150px + env(safe-area-inset-bottom)); }

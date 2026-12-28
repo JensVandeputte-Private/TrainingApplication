@@ -1,0 +1,57 @@
+# Zet de app online via GitHub Pages, telkens als je naar main of staging pusht.
+#   main    -> https://jensvandeputte-private.github.io/TrainingApplication/
+#   staging -> https://jensvandeputte-private.github.io/TrainingApplication/staging/
+name: Online zetten
+
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: main ophalen
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+
+      - name: staging ophalen (als die branch bestaat)
+        id: staging
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: staging
+          path: staging
+
+      - name: Site samenstellen
+        run: |
+          mkdir -p _site
+          rsync -a --exclude .git --exclude .github main/ _site/
+          if [ -f staging/index.html ]; then
+            mkdir -p _site/staging
+            rsync -a --exclude .git --exclude .github staging/ _site/staging/
+            # De testversie krijgt een eigen naam en een oranje kleur
+            sed -i 's/"name": "Trainingslog"/"name": "Trainingslog STAGING"/; s/"short_name": "Trainingslog"/"short_name": "TL staging"/; s/#1d3fd8/#ff6a1f/g' _site/staging/manifest.webmanifest
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

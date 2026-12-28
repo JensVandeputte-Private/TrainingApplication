@@ -1,0 +1,132 @@
+/* styles.css — het uiterlijk van de app.
+   Kleuren staan als variabelen bovenaan, met light-dark(licht, donker):
+   de app volgt zo vanzelf de donkere modus van je gsm. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f8, #0f1218);
+  --card: light-dark(#ffffff, #181c25);
+  --ink: light-dark(#12151c, #eef0f5);
+  --mute: light-dark(#5d6474, #9aa1b2);
+  --line: light-dark(#e1e4ea, #2a2f3b);
+  --blue: #1d3fd8;
+  --blueInk: light-dark(#1d3fd8, #8ea3ff);
+  --acc: #ff6a1f;
+  --ok: light-dark(#0d7a43, #5fd39a);
+  --okBg: light-dark(#e3f6ec, #153325);
+  --red: light-dark(#c4321b, #ff7a66);
+  --head: "Roboto Condensed", "Arial Narrow", sans-serif-condensed, system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, Roboto, sans-serif; overflow-x: clip; }
+h1, h2, h3 { font-family: var(--head); font-stretch: condensed; font-weight: 700; line-height: 1.1; margin: 0; }
+h2 { font-size: 20px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 12px; min-height: 44px; }
+:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* bovenbalk */
+.top { background: var(--blue); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; }
+.top h1 { font-size: 30px; }
+#status { margin: 2px 0 0; font-size: 13px; color: #d5ddff; min-height: 18px; }
+
+main { max-width: 720px; margin: 0 auto; padding: 12px 16px calc(150px + env(safe-area-inset-bottom)); }
+.sec { margin: 22px 0 4px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 12px 0; }
+.lbl, label { font-size: 13px; color: var(--mute); display: block; }
+label .field { margin-top: 3px; }
+.field { width: 100%; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); min-height: 44px; }
+.primary { background: var(--ink); color: var(--bg); font-weight: 600; padding: 0 16px; width: 100%; margin-top: 12px; }
+.ghost { background: transparent; border: 1px solid var(--line); font-size: 14px; padding: 0 12px; font-weight: 500; }
+.danger { color: var(--red); }
+.wide { width: 100%; margin-top: 10px; }
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.row > * { flex: 1; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.hint { font-size: 13px; color: var(--mute); margin: 6px 0 0; }
+.empty { font-size: 14px; color: var(--mute); }
+.filebtn { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 12px; color: var(--ink); margin-top: 12px; }
+
+/* dag-knoppen */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.chips button { flex: none; background: var(--card); border: 1px solid var(--line); font-weight: 600; font-size: 14px; padding: 4px 12px; line-height: 1.15; text-align: left; }
+.chips button small { display: block; font-weight: 400; font-size: 12px; color: var(--mute); }
+.chips button[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chips button[aria-pressed=true] small { color: #d5ddff; }
+.seg { display: flex; gap: 4px; margin: 10px 0; background: var(--bg); border-radius: 12px; padding: 3px; }
+.seg button { flex: 1; background: transparent; font-size: 13px; min-height: 38px; }
+.seg button[aria-pressed=true] { background: var(--card); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+/* oefeningskaart */
+.ex { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 12px 0; }
+.ex.done { border-color: var(--ok); }
+.exh { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.ex h3 { font-size: 22px; }
+.meta, .alt { font-size: 14px; color: var(--mute); }
+.swapped { color: var(--acc); font-weight: 500; }
+.prev { font-size: 14px; margin: 8px 0 0; color: var(--mute); }
+.prev b { color: var(--ink); font-weight: 600; }
+.up { display: inline-block; margin-top: 6px; background: var(--okBg); color: var(--ok); font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 99px; }
+.sets { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-top: 10px; }
+.sets .h { font-size: 12px; color: var(--mute); }
+.sets .n { font-family: var(--head); font-size: 20px; color: var(--mute); text-align: center; }
+.sets input { width: 100%; font-size: 18px; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); text-align: center; min-height: 44px; }
+.rest { background: var(--acc); color: #fff; font-weight: 600; font-size: 14px; padding: 0 14px; }
+.swb { flex: none; min-height: 36px; font-size: 13px; }
+.swp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding: 10px; border-radius: 12px; background: var(--bg); }
+.chip { min-height: 40px; padding: 0 12px; font-size: 14px; background: var(--card); border: 1px solid var(--line); font-weight: 500; }
+.chip.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.own { display: flex; gap: 6px; width: 100%; }
+.own input { flex: 1; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+details.tip { margin-top: 8px; font-size: 14px; color: var(--mute); }
+details.tip summary { cursor: pointer; min-height: 28px; }
+
+/* grafieken */
+.chart { margin-top: 8px; min-height: 60px; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); }
+.chart .lbl { fill: var(--mute); font-size: 11px; }
+.chart .line { fill: none; stroke: var(--blueInk); stroke-width: 2.5; stroke-linejoin: round; }
+.chart .dot { fill: var(--blueInk); }
+.chart .val { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.chart .goal { stroke: var(--acc); stroke-dasharray: 5 4; stroke-width: 1.5; }
+.chart .goal-l { fill: var(--acc); }
+.chart .bar { fill: var(--blueInk); opacity: .55; }
+.chart .bar.hit { opacity: 1; }
+.stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--mute); }
+.stats b { display: block; font-size: 22px; color: var(--ink); font-family: var(--head); }
+
+/* lijsten (geschiedenis, metingen) */
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.item h3 { font-size: 19px; }
+.item .k { font-size: 13px; color: var(--mute); }
+.item ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.item li { padding: 5px 0; border-top: 1px solid var(--line); }
+.item li span { color: var(--mute); }
+.item .del { min-height: 34px; font-size: 13px; margin-top: 8px; }
+.itemrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+/* schema bewerken */
+.pe { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.pe .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.pe .tools { display: flex; gap: 6px; margin-top: 8px; }
+.pe .tools button { flex: 1; min-height: 38px; font-size: 13px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); margin-top: 8px; }
+.check input { width: 20px; height: 20px; }
+
+/* timer en navigatie */
+.timer { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--ink); color: var(--bg); transform: translateY(200%); transition: transform .2s; }
+.timer.on { transform: none; }
+.timer.end { background: var(--acc); color: #fff; }
+.timer strong { font-family: var(--head); font-size: 32px; min-width: 76px; }
+.timer span { flex: 1; font-size: 14px; }
+.timer button { background: var(--bg); color: var(--ink); padding: 0 12px; font-weight: 600; font-size: 14px; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar button { background: none; border-radius: 0; font-size: 11px; color: var(--mute); min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tabbar svg { width: 24px; height: 24px; fill: currentColor; }
+.tabbar button[aria-pressed=true] { color: var(--blueInk); font-weight: 600; }
+
+dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); max-width: 340px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog .row button { margin-top: 0; }

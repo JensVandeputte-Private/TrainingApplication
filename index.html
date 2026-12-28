@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trainingslog</title>
+<meta name="description" content="Trainingslog voor een upper/lower schema: sets loggen, voortgang, lichaamsgewicht en cardio.">
+<meta name="theme-color" content="#1d3fd8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- De bovenbalk: titel + korte status -->
+<header class="top">
+  <h1 id="title">Training</h1>
+  <p id="status"></p>
+</header>
+
+<main>
+  <!-- 1. TRAINING: dag kiezen en sets invullen -->
+  <section id="v-train" class="view">
+    <div class="chips" id="dayTabs"></div>
+    <div id="exList"></div>
+    <label class="lbl" for="note">Notitie bij deze training</label>
+    <input id="note" class="field" placeholder="Bv. leg press was bezet">
+    <button class="primary" id="saveBtn">Training opslaan</button>
+  </section>
+
+  <!-- 2. VOORTGANG: grafiek per oefening + geschiedenis -->
+  <section id="v-progress" class="view" hidden>
+    <div class="card">
+      <label class="lbl" for="exPick">Oefening</label>
+      <select id="exPick" class="field"></select>
+      <div class="seg" id="metric">
+        <button data-m="e1rm" aria-pressed="true">Geschatte max</button>
+        <button data-m="top" aria-pressed="false">Zwaarste set</button>
+        <button data-m="vol" aria-pressed="false">Volume</button>
+      </div>
+      <div class="chart" id="exChart"></div>
+      <p class="hint" id="exHint"></p>
+    </div>
+    <div class="card">
+      <h2>Trainingen per week</h2>
+      <div class="chart" id="weekChart"></div>
+    </div>
+    <h2 class="sec">Geschiedenis</h2>
+    <div id="histList"></div>
+  </section>
+
+  <!-- 3. LICHAAM: gewicht en metingen -->
+  <section id="v-body" class="view" hidden>
+    <form class="card" id="bodyForm">
+      <h2>Meting toevoegen</h2>
+      <div class="grid2">
+        <label>Datum<input type="date" id="bDate" class="field" required></label>
+        <label>Gewicht (kg)<input id="bWeight" inputmode="decimal" class="field"></label>
+        <label>Taille (cm)<input id="bWaist" inputmode="decimal" class="field"></label>
+        <label>Borst (cm)<input id="bChest" inputmode="decimal" class="field"></label>
+        <label>Arm (cm)<input id="bArm" inputmode="decimal" class="field"></label>
+        <label>Doelgewicht (kg)<input id="bGoal" inputmode="decimal" class="field"></label>
+      </div>
+      <button class="primary">Opslaan</button>
+    </form>
+    <div class="card"><h2>Gewicht</h2><div class="stats" id="wStats"></div><div class="chart" id="wChart"></div></div>
+    <div class="card"><h2>Taille</h2><div class="chart" id="waistChart"></div></div>
+    <h2 class="sec">Metingen</h2>
+    <div id="bodyList"></div>
+  </section>
+
+  <!-- 4. CARDIO: stappen en cardio -->
+  <section id="v-cardio" class="view" hidden>
+    <form class="card" id="stepForm">
+      <h2>Stappen</h2>
+      <div class="grid2">
+        <label>Datum<input type="date" id="sDate" class="field" required></label>
+        <label>Stappen<input id="sSteps" inputmode="numeric" class="field" required></label>
+      </div>
+      <button class="primary">Opslaan</button>
+    </form>
+    <div class="card"><h2>Stappen, laatste 14 dagen</h2><div class="chart" id="stepChart"></div></div>
+    <form class="card" id="cardioForm">
+      <h2>Cardio toevoegen</h2>
+      <div class="grid2">
+        <label>Datum<input type="date" id="cDate" class="field" required></label>
+        <label>Soort<select id="cType" class="field">
+          <option>Fiets</option><option>Incline walk</option><option>Wandelen</option><option>Lopen</option>
+          <option>Roeier</option><option>Crosstrainer</option><option>Zwemmen</option><option>Andere</option>
+        </select></label>
+        <label>Minuten<input id="cMin" inputmode="numeric" class="field" required></label>
+        <label>Kilometer<input id="cKm" inputmode="decimal" class="field"></label>
+      </div>
+      <button class="primary">Opslaan</button>
+    </form>
+    <div class="card"><h2>Cardio per week (minuten)</h2><p class="hint">Inclusief de finishers uit je trainingen.</p><div class="chart" id="cardioChart"></div></div>
+    <h2 class="sec">Activiteiten</h2>
+    <div id="actList"></div>
+  </section>
+
+  <!-- 5. SCHEMA: oefeningen aanpassen + backup -->
+  <section id="v-plan" class="view" hidden>
+    <div class="chips" id="planTabs"></div>
+    <div class="card" id="dayEdit"></div>
+    <div id="planList"></div>
+    <button class="ghost wide" id="addEx">+ Oefening toevoegen</button>
+    <div class="row"><button class="ghost" id="addDay">+ Dag toevoegen</button><button class="ghost danger" id="delDay">Dag verwijderen</button></div>
+    <div class="card">
+      <h2>Gegevens</h2>
+      <p class="hint" id="backupInfo"></p>
+      <div class="row">
+        <button class="primary" id="exportBtn">Backup maken</button>
+        <label class="ghost filebtn">Backup terugzetten<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      </div>
+      <button class="ghost danger wide" id="resetPlan">Standaardschema terugzetten</button>
+    </div>
+  </section>
+</main>
+
+<!-- Rusttimer onderaan -->
+<div class="timer" id="timer" role="timer" aria-live="polite">
+  <strong id="tLeft">0:00</strong><span id="tLbl">Rust</span>
+  <button id="tAdd">+30 s</button><button id="tStop">Stop</button>
+</div>
+
+<!-- Navigatie onderaan -->
+<nav class="tabbar" id="tabbar">
+  <button data-v="train" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 10h2v4H2zM20 10h2v4h-2zM5 7h3v10H5zM16 7h3v10h-3zM8 11h8v2H8z"/></svg>Training</button>
+  <button data-v="progress"><svg viewBox="0 0 24 24"><path d="M3 20h18v-2H3zM5 16l4-5 4 3 6-8 1.6 1.2L13.4 17 9.4 14 6.6 17.6z"/></svg>Voortgang</button>
+  <button data-v="body"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 110 6 3 3 0 010-6zM8 9h8l-1 6h-2v7h-2v-7H9z"/></svg>Lichaam</button>
+  <button data-v="cardio"><svg viewBox="0 0 24 24"><path d="M2 12h4l2-5 4 10 3-7 2 2h5v2h-6l-1-1-3 7-4-10-1 2H2z"/></svg>Cardio</button>
+  <button data-v="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z"/></svg>Schema</button>
+</nav>
+
+<!-- Eigen bevestigingsvenster -->
+<dialog id="confirm"><p id="cMsg"></p><div class="row"><button class="ghost" value="no" id="cNo">Annuleren</button><button class="primary" id="cYes">Ja</button></div></dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

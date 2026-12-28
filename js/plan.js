@@ -60,3 +60,16 @@ export const DEFAULT_PLAN = {
     ]},
   ],
 };
+
+// Koppeling van de standaardoefeningen aan de oefeningenbibliotheek (voor foto's en uitleg).
+export const DEFAULT_REFS = {
+  ua1: 'Dumbbell_Bench_Press', ua2: 'Wide-Grip_Lat_Pulldown', ua3: 'Incline_Dumbbell_Press', ua4: 'Seated_Cable_Rows',
+  ua5: 'Side_Lateral_Raise', ua6: 'Dumbbell_Bicep_Curl', ua7: 'Triceps_Pushdown', ua8: 'Walking_Treadmill',
+  la1: 'Hack_Squat', la2: 'Stiff-Legged_Dumbbell_Deadlift', la3: 'Split_Squat_with_Dumbbells', la4: 'Leg_Extensions',
+  la5: 'Seated_Leg_Curl', la6: 'Standing_Calf_Raises', la7: 'Cable_Crunch', la8: 'Bicycling_Stationary',
+  ub1: 'Dumbbell_Shoulder_Press', ub2: 'One-Arm_Dumbbell_Row', ub3: 'Leverage_Chest_Press', ub4: 'Close-Grip_Front_Lat_Pulldown',
+  ub5: 'Reverse_Machine_Flyes', ub6: 'Hammer_Curls', ub7: 'Cable_Rope_Overhead_Triceps_Extension', ub8: 'Rowing_Stationary',
+  lb1: 'Barbell_Glute_Bridge', lb2: 'Leg_Press', lb3: 'Lying_Leg_Curls', lb4: 'Dumbbell_Lunges', lb5: 'Thigh_Abductor',
+  lb6: 'Seated_Calf_Raise', lb7: 'Hanging_Leg_Raise', lb9: 'Hyperextensions_Back_Extensions', lb8: 'Walking_Treadmill',
+};
+for (const d of DEFAULT_PLAN.days) for (const x of d.x) x.ref = DEFAULT_REFS[x.id];

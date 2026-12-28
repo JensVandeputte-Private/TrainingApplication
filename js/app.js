@@ -15,9 +15,10 @@
 // Bij elke wijziging bewaren we die in de database en tekenen we het scherm opnieuw (render).
 
 import * as db from './db.js';
-import { DEFAULT_PLAN } from './plan.js';
+import { DEFAULT_PLAN, DEFAULT_REFS } from './plan.js';
 import { lineChart, barChart } from './charts.js';
 import * as sync from './sync.js';
+import * as lib from './library.js';
 
 /* ---------- 1. hulpfuncties ---------- */
 const $ = sel => document.querySelector(sel);
@@ -74,6 +75,8 @@ async function loadAll() {
   sessions = (await db.all('sessions')).sort((a, b) => b.savedAt - a.savedAt);
   body = (await db.all('body')).sort((a, b) => a.date.localeCompare(b.date));
   activity = (await db.all('activity')).sort((a, b) => a.date.localeCompare(b.date));
+  // Oudere schema's: koppel de standaardoefeningen aan de bibliotheek (voor foto's en uitleg).
+  for (const d of plan.days) for (const x of d.x) if (!x.ref && DEFAULT_REFS[x.id]) x.ref = DEFAULT_REFS[x.id];
   if (!dayById(state.day)) state.day = nextDayId();
   if (!dayById(planDay)) planDay = plan.days[0].id;
 }
@@ -126,6 +129,12 @@ $('#tabbar').addEventListener('click', e => { const b = e.target.closest('button
 function dayChips(sel, current) {
   $(sel).innerHTML = plan.days.map(d => `<button data-d="${esc(d.id)}" aria-pressed="${d.id === current}">${esc(d.name)}<small>${esc(d.focus || '')}</small></button>`).join('');
 }
+// Welke oefening uit de bibliotheek hoort bij deze kaart? Bij een vervanger zoeken we op naam.
+function refOf(x) {
+  const sw = swapOf(x);
+  if (!sw) return x.ref && lib.exercise(x.ref) ? x.ref : null;
+  return lib.findByName(sw)?.id || null;
+}
 function prevText(x, key) {
   const p = lastFor(key); if (!p) return '';
   const sets = p.e.filter(v => v[0] != null || v[1] != null).map(v => x.c ? `${v[1] ?? '?'} min` : `${v[0] ?? '–'} kg × ${v[1] ?? '–'}`).join(' · ');
@@ -149,7 +158,9 @@ function renderTrain() {
     const panel = openSwap === x.id ? `<div class="swp">
         ${(x.alts || []).map(a => `<button class="chip${a === sw ? ' on' : ''}" data-pick="${esc(x.id)}" data-name="${esc(a)}">${esc(a)}</button>`).join('')}
         <form class="own" data-own="${esc(x.id)}"><input id="own-${esc(x.id)}" placeholder="Andere oefening…" aria-label="Andere oefening"><button class="chip">Kies</button></form>
+        <button class="chip" data-libswap="${esc(x.id)}">Zoek in bibliotheek…</button>
         ${sw ? `<button class="chip" data-pick="${esc(x.id)}" data-name="">Terug naar ${esc(x.n)}</button>` : ''}</div>` : '';
+    const ref = refOf(x);
     return `<article class="ex${filledCount(x, vals) >= x.s ? ' done' : ''}" id="ex-${esc(x.id)}">
       <div class="exh"><div><h3>${esc(sw || x.n)}</h3>
         ${sw ? `<div class="alt swapped">in plaats van ${esc(x.n)}</div>` : x.a ? `<div class="alt">${esc(x.a)}</div>` : ''}
@@ -157,7 +168,7 @@ function renderTrain() {
         <button class="ghost swb" data-swap="${esc(x.id)}" aria-expanded="${openSwap === x.id}">Wisselen</button></div>
       ${panel}${prevText(x, key)}
       <div class="sets">${x.c ? '<span></span><span class="h" style="grid-column:span 2">Minuten</span>' : '<span></span><span class="h">Kg</span><span class="h">Reps</span>'}${rows}</div>
-      <div class="row">${x.rest ? `<button class="rest" data-rest="${x.rest}" data-n="${esc(sw || x.n)}">Rust ${restLabel(x.rest)}</button>` : ''}${p && !x.c ? `<button class="ghost" data-copy="${esc(key)}" data-e="${esc(x.id)}">Vorige overnemen</button>` : ''}</div>
+      <div class="row">${x.rest ? `<button class="rest" data-rest="${x.rest}" data-n="${esc(sw || x.n)}">Rust ${restLabel(x.rest)}</button>` : ''}${p && !x.c ? `<button class="ghost" data-copy="${esc(key)}" data-e="${esc(x.id)}">Vorige overnemen</button>` : ''}${ref ? `<button class="ghost info" data-info="${esc(ref)}">Uitleg</button>` : ''}</div>
       ${x.t ? `<details class="tip"><summary>Tip</summary>${esc(x.t)}</details>` : ''}
     </article>`;
   }).join('');
@@ -186,7 +197,13 @@ $('#exList').addEventListener('click', e => {
   const c = e.target.closest('[data-copy]');
   if (c) { const p = lastFor(c.dataset.copy); if (!p) return; (state.draft[state.day] ??= {})[c.dataset.copy] = p.e.map(v => [...v]); saveState(); renderTrain(); return; }
   const s = e.target.closest('[data-swap]'); if (s) { openSwap = openSwap === s.dataset.swap ? null : s.dataset.swap; renderTrain(); return; }
-  const pk = e.target.closest('[data-pick]'); if (pk) pickSwap(pk.dataset.pick, pk.dataset.name);
+  const pk = e.target.closest('[data-pick]'); if (pk) { pickSwap(pk.dataset.pick, pk.dataset.name); return; }
+  const inf = e.target.closest('[data-info]'); if (inf) { lib.open({ mode: 'browse', detail: inf.dataset.info, title: 'Uitleg' }); return; }
+  const ls = e.target.closest('[data-libswap]');
+  if (ls) {
+    const x = exById(ls.dataset.libswap), base = x.ref && lib.exercise(x.ref);
+    lib.open({ mode: 'swap', title: `Vervanger voor ${x.n}`, muscle: base?.primary_muscles[0] || '', similarTo: base?.id, onPick: ex => pickSwap(x.id, ex.name) });
+  }
 });
 $('#exList').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target.closest('[data-own]'); if (!f) return;
@@ -396,9 +413,42 @@ $('#planList').addEventListener('click', async e => {
   if (mv) { const j = i + +mv.dataset.mv; [list[i], list[j]] = [list[j], list[i]]; savePlan(); renderPlan(); return; }
   if (e.target.closest('[data-rm]') && await ask(`"${list[i].n}" uit het schema halen? Je geschiedenis blijft bewaard.`, 'Verwijderen')) { list.splice(i, 1); savePlan(); renderPlan(); }
 });
-$('#addEx').addEventListener('click', () => {
-  dayById(planDay).x.push({ id: newId('x'), n: 'Nieuwe oefening', s: 3, r: '8-12', rest: 90, t: '', alts: [] });
-  savePlan(); renderPlan(); document.querySelector('.pe:last-child')?.scrollIntoView({ block: 'center' });
+function addToPlan(x) {
+  dayById(planDay).x.push(x);
+  savePlan(); renderPlan(); document.querySelector('#planList .pe:last-child')?.scrollIntoView({ block: 'center' });
+}
+$('#addEx').addEventListener('click', () => lib.open({
+  mode: 'add', title: `Oefening toevoegen aan ${dayById(planDay).name}`,
+  onPick: e => addToPlan({ id: newId('x'), ref: e.id, n: e.name, ...lib.defaultsFor(e), t: '', alts: lib.suggestAlternatives(e) }),
+  onBlank: () => addToPlan({ id: newId('x'), n: 'Nieuwe oefening', s: 3, r: '8-12', rest: 90, t: '', alts: [] }),
+}));
+$('#libBtn').addEventListener('click', () => lib.open({ mode: 'browse', title: 'Oefeningenbibliotheek' }));
+
+// Kant-en-klare schema's
+function renderTemplates() {
+  const list = lib.allTemplates();
+  $('#tplList').innerHTML = list.length ? list.map(t => `<div class="tpl">
+      <h3>${esc(t.name)}</h3><div class="k">${esc(t.level)} · ${t.days_per_week} dagen per week</div>
+      <p class="hint" style="color:var(--ink)">${esc(t.description)}</p>
+      <details><summary>Bekijk de oefeningen</summary>${t.days.map(d => `<b>${esc(d.name)}</b> <span class="hint">${esc(d.focus || '')}</span>
+        <ul>${d.x.map(x => `<li>${esc(lib.exercise(x.ref)?.name || x.ref)} · ${x.c ? esc(x.r) : `${x.s}×${esc(x.r)}`}</li>`).join('')}</ul>`).join('')}</details>
+      <p class="hint">${esc(t.source || '')}</p>
+      <button class="primary" data-tpl="${esc(t.id)}">Dit schema gebruiken</button></div>`).join('')
+    : '<p class="empty">Schema\'s laden… (internet nodig de eerste keer)</p>';
+}
+$('#tplBtn').addEventListener('click', async () => {
+  const open = $('#tplList').hidden;
+  $('#tplList').hidden = !open; $('#tplBtn').setAttribute('aria-expanded', open);
+  if (open) { renderTemplates(); if (!lib.allTemplates().length) { try { await lib.load(); } catch {} renderTemplates(); } }
+});
+$('#tplList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tpl]'); if (!b) return;
+  const t = lib.allTemplates().find(z => z.id === b.dataset.tpl);
+  if (!(await ask(`"${t.name}" gebruiken? Je huidige schema wordt vervangen. Je trainingen blijven bewaard, maar nieuwe oefeningen beginnen zonder "vorige keer". Tip: maak eerst een backup.`, 'Gebruiken'))) return;
+  plan = lib.templateToPlan(t, newId); planDay = plan.days[0].id; state.day = plan.days[0].id; state.swap = {};
+  await db.setKV('plan', plan); saveState();
+  $('#tplList').hidden = true; $('#tplBtn').setAttribute('aria-expanded', false);
+  renderPlan(); window.scrollTo({ top: 0 }); flash(`Schema "${t.name}" ingeladen.`);
 });
 $('#addDay').addEventListener('click', () => {
   const d = { id: newId('d'), name: 'Nieuwe dag', focus: '', x: [] };
@@ -451,7 +501,7 @@ function renderAccount() {
   // knop rechtsboven
   const chip = $('#accChip'); chip.hidden = false;
   chip.textContent = u ? 'Account' : 'Inloggen'; chip.classList.toggle('on', !!u);
-  if (pend) $('#codeInfo').innerHTML = `We stuurden een mail naar <b>${esc(pend)}</b>. Tik op de link in die mail, op dit toestel of een ander. Kijk ook bij spam.`;
+  if (pend) $('#codeInfo').innerHTML = `We stuurden een mail naar <b>${esc(pend)}</b>. Tik op de link in die mail om in te loggen (kijk ook bij spam). Open de mail best op dit toestel.`;
   if (!u) return;
   setPending(null);
   $('#accWho').textContent = `Ingelogd als ${u.email}`;
@@ -474,7 +524,7 @@ function startCooldown() {
 }
 async function sendLink(email) {
   accMsg('Mail versturen…');
-  try { await sync.sendLoginEmail(email); setPending(email); accMsg(''); startCooldown(); renderAccount(); $('#accCode').focus(); }
+  try { await sync.sendLoginEmail(email); setPending(email); accMsg(''); startCooldown(); renderAccount(); }
   catch (err) { accMsg(err.message, true); }
 }
 $('#loginForm').addEventListener('submit', e => {
@@ -482,16 +532,7 @@ $('#loginForm').addEventListener('submit', e => {
   const email = $('#accEmail').value.trim();
   if (email) busy($('#sendBtn'), () => sendLink(email));
 });
-$('#codeForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const code = $('#accCode').value.replace(/\s/g, '');
-  if (!/^\d{6,10}$/.test(code)) { accMsg('Vul de code uit de mail in (6 cijfers).', true); return; }
-  busy($('#codeBtn'), async () => {
-    accMsg('Inloggen…');
-    try { await sync.verifyCode(pendingEmail(), code); $('#accCode').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
-    catch (err) { accMsg(err.message, true); }
-  });
-});
+$('#codeForm').addEventListener('submit', e => e.preventDefault());
 $('#resendBtn').addEventListener('click', () => busy($('#resendBtn'), () => sendLink(pendingEmail())));
 $('#otherEmail').addEventListener('click', () => { setPending(null); accMsg(''); renderAccount(); $('#accEmail').focus(); });
 $('#accChip').addEventListener('click', () => { show('plan'); setTimeout(() => $('#account').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); });
@@ -526,7 +567,10 @@ addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout
     document.querySelector('meta[name=theme-color]').content = '#ff6a1f';
   }
   await loadAll();
+  lib.init();
   show('train'); setStatus(); renderAccount();
+  // Bibliotheek op de achtergrond laden (uit de cache, of van de server als die ouder is dan een week).
+  lib.load().then(() => { if (view === 'train') renderTrain(); }).catch(() => {});
   db.askPersistent();
   // Synchronisatie starten: bij nieuwe gegevens van de server alles opnieuw laden en tekenen.
   sync.start({

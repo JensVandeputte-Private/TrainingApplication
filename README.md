@@ -15,6 +15,8 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 | `js/plan.js` | Het standaardschema. Wordt alleen de eerste keer gebruikt. |
 | `js/sync.js` | De synchronisatie met Supabase (zie hieronder). |
 | `js/vendor/supabase.js` | De Supabase-bibliotheek, vaste versie 2.120.0, mee in de app zodat ze offline werkt. |
+| `js/library.js` | De oefeningenbibliotheek en schema-sjablonen (uit Supabase, offline bewaard). |
+| `supabase/` | Uitleg over de database en de bron van de schema-sjablonen. |
 | `js/charts.js` | De grafieken, zelf getekend als SVG. Zo is er geen externe bibliotheek nodig. |
 | `manifest.webmanifest` | Extra bestand 1: naam, icoon en kleur van de app. Hierdoor biedt Chrome "App installeren" aan. |
 | `sw.js` | Extra bestand 2: de **service worker**. Bewaart alle bestanden in een cache, zodat de app zonder internet opent. |
@@ -43,6 +45,14 @@ De sync loopt bij het openen van de app, als het internet terugkomt, elke minuut
 - Daarom mag de *publishable key* gewoon in de code staan. De geheime *service_role key* hoort nooit in de app.
 
 Wat wordt gesynchroniseerd: trainingen, metingen, stappen en cardio, je schema en je doelgewicht. Een training die je half ingevuld hebt, blijft lokaal tot je hem opslaat.
+
+## Oefeningenbibliotheek en sjablonen
+
+- **897 oefeningen** uit [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense), met foto's van begin- en eindpositie, spiergroepen, materiaal en uitvoering (Engels). Ze staan in de Supabase-tabel `exercises`.
+- **Eigen oefeningen** komen in dezelfde tabel, met jouw `owner`. Row Level Security zorgt dat alleen jij ze ziet.
+- **5 schema-sjablonen** staan in `program_templates`: Full body 3d, Upper/Lower 4d, PHUL 4d, PPL 3/6d en PPLUL 5d. De bron is `supabase/templates.json`.
+- De app bewaart een kopie van beide in de lokale database en vernieuwt die wekelijks. Daardoor werkt de bibliotheek ook offline, met uitzondering van de foto's.
+- Elke oefening in je schema kan een `ref` hebben: de id in de bibliotheek. Zo toont de knop **Uitleg** de juiste foto's.
 
 ## Online zetten met GitHub Pages
 

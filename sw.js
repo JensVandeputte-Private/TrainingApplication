@@ -4,13 +4,13 @@
 //
 // Pas je een bestand aan en zet je het online? Verhoog dan VERSIE hieronder,
 // anders blijven gsm's de oude versie uit de cache tonen.
-const VERSIE = 'trainingsapp-v4';
+const VERSIE = 'trainingsapp-v5';
 // De cache krijgt de map van de app in zijn naam (bv. ".../staging/"),
 // zodat de echte app en de testversie elkaars cache niet opruimen.
 const CACHE = VERSIE + '@' + self.registration.scope;
 const BESTANDEN = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/db.js', './js/plan.js', './js/charts.js', './js/sync.js', './js/vendor/supabase.js',
+  './js/app.js', './js/db.js', './js/plan.js', './js/charts.js', './js/sync.js', './js/library.js', './js/vendor/supabase.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];
 

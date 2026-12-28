@@ -29,7 +29,7 @@ function setStatus(status, error = null) {
 }
 
 // De Supabase-bibliotheek staat in js/vendor/supabase.js en zet een globale "supabase" klaar.
-function getClient() {
+export function getClient() {
   if (client) return client;
   if (!window.supabase?.createClient) return null;
   client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -133,19 +133,13 @@ async function afterLogin(u) {
   await sync();
 }
 
-// Inloggen zonder wachtwoord: Supabase mailt een link (en een code, als het mailsjabloon die bevat).
+// Inloggen zonder wachtwoord: Supabase mailt een inloglink.
 // Bestaat er nog geen account voor dit e-mailadres, dan wordt het meteen aangemaakt.
 export async function sendLoginEmail(email) {
   const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar (bibliotheek niet geladen).');
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   if (error) throw new Error(nlError(error));
 }
-export async function verifyCode(email, code) {
-  const { data, error } = await getClient().auth.verifyOtp({ email, token: code, type: 'email' });
-  if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'Deze code klopt niet of is verlopen. Vraag een nieuwe aan.' : nlError(error));
-  await afterLogin(data.user);
-}
-
 export async function logout() {
   await getClient()?.auth.signOut();
   user = null;

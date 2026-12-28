@@ -64,8 +64,8 @@ function setStatus() {
 let plan, sessions = [], body = [], activity = [], goal = null;
 // state = wat je nu aan het doen bent. Wordt lokaal bewaard (niet gesynchroniseerd).
 //   day: gekozen dag · draft: ingevulde sets · done: afgevinkte sets · extra: extra sets
-//   pos: welke oefening open staat · started: starttijd · note: notitie · swap: vervangers
-let state = { day: null, draft: {}, done: {}, extra: {}, pos: {}, started: {}, note: {}, swap: {} };
+//   pos: welke oefening open staat · started: starttijd · note: algemene notitie · exNote: notitie per oefening · swap: vervangers
+let state = { day: null, draft: {}, done: {}, extra: {}, pos: {}, started: {}, note: {}, exNote: {}, swap: {} };
 let view = 'start', planDay = null, openSwap = false, metric = 'e1rm', progTab = 'kracht';
 
 async function loadAll() {
@@ -189,11 +189,15 @@ $('#v-start').addEventListener('click', e => {
 });
 
 /* ======================= 5. Training ======================= */
+// De laatste notitie die je bij deze oefening schreef (ook als je die keer niets invulde).
+function lastNote(key) { for (const s of sessions) if (s.notes?.[key]) return { s, text: s.notes[key] }; return null; }
 function prevLine(x, key) {
-  const p = lastFor(key); if (!p) return '';
+  const n = lastNote(key);
+  const noteHtml = n ? `<p class="prevnote"><b>Notitie:</b> ${esc(n.text)} <span>(${esc(fmtDate(n.s.date))})</span></p>` : '';
+  const p = lastFor(key); if (!p) return noteHtml;
   const sets = p.e.filter(v => v[0] != null || v[1] != null).map(v => x.c ? `${v[1] ?? '?'} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · ');
   const hit = !x.c && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r));
-  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + (hit ? '<span class="up">Alle sets op max: ga zwaarder</span>' : '');
+  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + noteHtml + (hit ? '<span class="up">Alle sets op max: ga zwaarder</span>' : '');
 }
 // Wat staat er (grijs) in een leeg vakje? De vorige set van vandaag, anders dezelfde set van vorige keer.
 function suggestion(x, key, i, k) {
@@ -236,15 +240,15 @@ function renderTrain() {
       ${x.c ? '<div class="sethead" style="grid-template-columns:26px 1fr 48px"><span></span><span>minuten</span><span></span></div>' : '<div class="sethead"><span></span><span>kg</span><span>reps</span><span></span></div>'}
       ${rows}
       <button class="addset" id="addSet">+ Set toevoegen</button>
+      <label class="exnote">Notitie bij deze oefening
+        <input id="exNote" class="field" maxlength="300" placeholder="bv. stoel op stand 4, linkerschouder voelde stijf" value="${esc(state.exNote[state.day]?.[key] || '')}"></label>
       ${x.t ? `<details class="tip"><summary>Tip</summary>${esc(x.t)}</details>` : ''}
     </div>
     <div class="navbtns">
       <button class="ghost" id="prevEx" ${pos === 0 ? 'disabled' : ''}>← Vorige</button>
       ${last ? '<button class="finish" id="finishBtn">Training afronden</button>' : '<button class="nextbtn" id="nextEx">Volgende →</button>'}
     </div>
-    ${!last ? '<button class="ghost wide" id="finishBtn2">Training nu afronden</button>' : ''}
-    <label class="lbl" for="note" style="margin-top:16px">Notitie bij deze training</label>
-    <input id="note" class="field" placeholder="Bv. leg press was bezet" value="${esc(state.note[state.day] || '')}">`;
+    ${!last ? '<button class="ghost wide" id="finishBtn2">Training nu afronden</button>' : ''}`;
 }
 function goEx(i) { const d = dayById(state.day); state.pos[d.id] = Math.max(0, Math.min(i, d.x.length - 1)); openSwap = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
 const curEx = () => { const d = dayById(state.day); return d.x[Math.min(state.pos[d.id] || 0, d.x.length - 1)]; };
@@ -256,7 +260,7 @@ function setVal(key, i, k, v) {
 
 $('#v-train').addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'note') { state.note[state.day] = t.value; saveState(); return; }
+  if (t.id === 'exNote') { (state.exNote[state.day] ??= {})[keyOf(curEx())] = t.value; saveState(); return; }
   if (t.dataset.i == null) return;
   setVal(keyOf(curEx()), +t.dataset.i, +t.dataset.k, t.value === '' ? null : num(t.value));
   saveState();
@@ -310,17 +314,21 @@ function pickSwap(id, name) {
 
 // Afronden: samenvatting met records, dan opslaan.
 function collect() {
-  const d = dayById(state.day), entries = {}, names = {};
+  const d = dayById(state.day), entries = {}, names = {}, notes = {};
   for (const x of d.x) {
     const k = keyOf(x), e = (draftOf()[k] || []).filter(v => v && (v[0] != null || v[1] != null));
-    if (e.length) { entries[k] = e; if (k !== x.id) names[k] = swapOf(x); }
+    const nt = (state.exNote[state.day]?.[k] || '').trim();
+    if (e.length) entries[k] = e;
+    if (nt) notes[k] = nt;
+    if ((e.length || nt) && k !== x.id) names[k] = swapOf(x);
   }
-  return { d, entries, names };
+  return { d, entries, names, notes };
 }
 function finishSheet() {
   const { d, entries } = collect();
   const sets = Object.values(entries).reduce((t, e) => t + e.length, 0);
   if (!sets) { flash('Je hebt nog geen sets ingevuld.'); return; }
+  const exNotes = Object.entries(collect().notes);
   let vol = 0; const prs = [];
   for (const [k, e] of Object.entries(entries)) {
     const x = exById(k.split(':')[0]); if (x?.c) continue;
@@ -332,17 +340,18 @@ function finishSheet() {
   openSheet(`${d.name} afronden`, `
     <div class="sum"><div><b>${sets}</b>sets</div><div><b>${Math.round(vol).toLocaleString('nl-BE')}</b>kg volume</div><div><b>${mins ?? '–'}</b>minuten</div></div>
     ${prs.length ? `<h3 style="margin-top:14px">Nieuwe records</h3><ul class="prs">${prs.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}
-    <label style="margin-top:14px">Notitie<input id="finNote" class="field" value="${esc(state.note[state.day] || '')}" placeholder="Hoe voelde het?"></label>
+    ${exNotes.length ? `<h3 style="margin-top:14px">Notities</h3><ul class="prs">${exNotes.map(([k, t]) => `<li><b style="color:var(--ink)">${esc(nameOfKey(k))}:</b> ${esc(t)}</li>`).join('')}</ul>` : ''}
+    <label style="margin-top:14px">Algemene notitie (optioneel)<input id="finNote" class="field" value="${esc(state.note[state.day] || '')}" placeholder="Hoe voelde de training?"></label>
     <button class="primary" id="finSave">Training opslaan</button>`);
   $('#finSave').onclick = () => saveSession(mins);
 }
 async function saveSession(mins) {
-  const { d, entries, names } = collect();
-  const rec = { id: newId('s'), date: today(), dayId: d.id, day: d.name, savedAt: Date.now(), entries, names, note: ($('#finNote')?.value || '').trim(), minutes: mins };
+  const { d, entries, names, notes } = collect();
+  const rec = { id: newId('s'), date: today(), dayId: d.id, day: d.name, savedAt: Date.now(), entries, names, notes, note: ($('#finNote')?.value || '').trim(), minutes: mins };
   try {
     await db.put('sessions', rec);
     sessions.unshift(rec);
-    for (const k of ['draft', 'done', 'extra', 'pos', 'started', 'note']) delete state[k][d.id];
+    for (const k of ['draft', 'done', 'extra', 'pos', 'started', 'note', 'exNote']) delete state[k][d.id];
     state.day = nextDayId(); openSwap = false;
     await db.setKV('state', state);
     closeSheet(); show('start');
@@ -396,10 +405,11 @@ function renderStrength() {
   barChart($('#weekChart'), lastWeeks(8).map(w => ({ label: parseDate(w).toLocaleDateString('nl-BE', { day: 'numeric', month: 'numeric' }), y: sessions.filter(s => weekStart(s.date) === w).length })), { line: plan.days.length });
   $('#histList').innerHTML = sessions.length ? sessions.map(s => {
     let vol = 0, sets = 0;
-    const li = Object.entries(s.entries || {}).map(([k, e]) => {
-      const x = exById(k.split(':')[0]); sets += e.length;
+    const keys = [...new Set([...Object.keys(s.entries || {}), ...Object.keys(s.notes || {})])];
+    const li = keys.map(k => {
+      const e = s.entries?.[k] || [], x = exById(k.split(':')[0]); sets += e.length;
       if (!x?.c) e.forEach(v => vol += (Number(v[0]) || 0) * (Number(v[1]) || 0));
-      return `<li>${esc(nameOfKey(k, s))}<br><span>${esc(e.map(v => x?.c ? `${v[1]} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · '))}</span></li>`;
+      return `<li>${esc(nameOfKey(k, s))}${e.length ? `<br><span>${esc(e.map(v => x?.c ? `${v[1]} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · '))}</span>` : ''}${s.notes?.[k] ? `<br><em class="hnote">Notitie: ${esc(s.notes[k])}</em>` : ''}</li>`;
     }).join('');
     return `<details class="item"><summary><b>${esc(s.day)}</b> · ${esc(fmtDate(s.date))}<div class="k">${sets} sets · ${Math.round(vol).toLocaleString('nl-BE')} kg${s.minutes ? ` · ${s.minutes} min` : ''}</div></summary>
       ${s.note ? `<p class="hint">${esc(s.note)}</p>` : ''}<ul>${li}</ul>

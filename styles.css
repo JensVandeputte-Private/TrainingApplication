@@ -250,3 +250,9 @@ details.tip summary { cursor: pointer; min-height: 28px; }
 dialog { border: 0; border-radius: 20px; background: var(--s1); color: var(--ink); max-width: 340px; width: calc(100% - 32px); }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog .row button { margin-top: 0; }
+
+/* notities per oefening */
+.exnote { margin-top: 14px; }
+.prevnote { font-size: 14px; margin: 6px 0 0; background: var(--s2); border-radius: 12px; padding: 8px 10px; }
+.prevnote span { color: var(--mute); font-size: 12px; }
+.hnote { font-style: normal; color: var(--ink); font-size: 13px; }

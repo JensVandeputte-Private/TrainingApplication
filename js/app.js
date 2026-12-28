@@ -17,6 +17,7 @@
 import * as db from './db.js';
 import { DEFAULT_PLAN } from './plan.js';
 import { lineChart, barChart } from './charts.js';
+import * as sync from './sync.js';
 
 /* ---------- 1. hulpfuncties ---------- */
 const $ = sel => document.querySelector(sel);
@@ -50,7 +51,12 @@ function ask(msg, yes = 'Ja') {
   });
 }
 function flash(msg) { $('#status').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(setStatus, 4000); }
-function setStatus() { $('#status').textContent = `${db.IS_STAGING ? 'STAGING · testgegevens · ' : ''}Bewaard op dit toestel · ${sessions.length} trainingen`; }
+function setStatus() {
+  const st = sync.state, time = t => new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+  const where = st.status === 'ok' ? `gesynchroniseerd ${time(st.lastSync)}` : st.status === 'bezig' ? 'synchroniseren…'
+    : st.status === 'fout' ? 'synchronisatie mislukt, nieuwe poging volgt' : 'alleen op dit toestel';
+  $('#status').textContent = `${db.IS_STAGING ? 'STAGING · ' : ''}${sessions.length} trainingen · ${where}`;
+}
 
 /* ---------- 2. gegevens ---------- */
 let plan;                 // je schema: { days: [...] }
@@ -366,6 +372,7 @@ function renderPlan() {
     <label class="check"><input type="checkbox" data-f="c" ${x.c ? 'checked' : ''}> Cardio (minuten i.p.v. kg en reps)</label>
     <div class="tools"><button class="ghost" data-mv="-1" ${i === 0 ? 'disabled' : ''}>↑ Omhoog</button><button class="ghost" data-mv="1" ${i === d.x.length - 1 ? 'disabled' : ''}>↓ Omlaag</button><button class="ghost danger" data-rm>Verwijderen</button></div>
   </div>`).join('');
+  renderAccount();
   db.getKV('lastBackup').then(t => {
     $('#backupInfo').textContent = (t ? `Laatste backup: ${new Date(t).toLocaleDateString('nl-BE')}. ` : 'Nog geen backup gemaakt. ') + 'Je gegevens staan alleen op dit toestel: maak geregeld een backup.';
   });
@@ -433,6 +440,36 @@ $('#importFile').addEventListener('change', async e => {
   } catch (err) { flash(err.message || 'Dit bestand kon niet gelezen worden.'); }
 });
 
+/* ---------- account en synchronisatie ---------- */
+function renderAccount() {
+  const u = sync.currentUser();
+  $('#loginForm').hidden = !!u; $('#accIn').hidden = !u;
+  if (!u) return;
+  $('#accWho').textContent = `Ingelogd als ${u.email}`;
+  const st = sync.state;
+  $('#accSync').textContent = st.status === 'fout' ? `Laatste poging mislukt: ${st.error}` :
+    st.lastSync ? `Laatst gesynchroniseerd: ${new Date(st.lastSync).toLocaleString('nl-BE')}` : 'Nog niet gesynchroniseerd.';
+}
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { flash('Inloggen…'); await sync.login($('#accEmail').value.trim(), $('#accPass').value); $('#accPass').value = ''; renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
+  catch (err) { flash(err.message); }
+});
+$('#signupBtn').addEventListener('click', async () => {
+  const email = $('#accEmail').value.trim(), pass = $('#accPass').value;
+  if (!email || pass.length < 6) { flash('Vul je e-mail en een wachtwoord van minstens 6 tekens in.'); return; }
+  try {
+    const r = await sync.signUp(email, pass);
+    if (r === 'bevestigen') flash('Bevestig je e-mailadres via de mail van Supabase en log daarna hier in.');
+    else { $('#accPass').value = ''; renderAccount(); flash('Account aangemaakt en ingelogd.'); }
+  } catch (err) { flash(err.message); }
+});
+$('#syncBtn').addEventListener('click', () => sync.sync());
+$('#logoutBtn').addEventListener('click', async () => {
+  if (!(await ask('Uitloggen? Je gegevens blijven op dit toestel, maar worden niet meer gesynchroniseerd.', 'Uitloggen'))) return;
+  await sync.logout(); renderAccount();
+});
+
 /* ---------- 9. rusttimer ---------- */
 let tEnd = 0, tInt = null;
 function startTimer(sec, name) {
@@ -460,6 +497,15 @@ addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout
   await loadAll();
   show('train'); setStatus();
   db.askPersistent();
+  // Synchronisatie starten: bij nieuwe gegevens van de server alles opnieuw laden en tekenen.
+  sync.start({
+    onStatus: () => { setStatus(); if (view === 'plan') renderAccount(); },
+    onData: async () => {
+      await loadAll(); setStatus();
+      const typing = document.activeElement?.matches?.('input, select') ;
+      if (view !== 'plan' && !typing) render();
+    },
+  });
   // De service worker zorgt dat de app offline werkt en installeerbaar is.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

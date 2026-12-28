@@ -105,6 +105,21 @@
     <div id="planList"></div>
     <button class="ghost wide" id="addEx">+ Oefening toevoegen</button>
     <div class="row"><button class="ghost" id="addDay">+ Dag toevoegen</button><button class="ghost danger" id="delDay">Dag verwijderen</button></div>
+    <!-- Account: inloggen om te synchroniseren tussen toestellen -->
+    <div class="card" id="account">
+      <h2>Account en synchronisatie</h2>
+      <form id="loginForm">
+        <p class="hint">Log in om dezelfde gegevens te zien op je gsm en je pc.</p>
+        <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" required></label>
+        <label style="margin-top:8px">Wachtwoord<input type="password" id="accPass" class="field" autocomplete="current-password" minlength="6" required></label>
+        <div class="row"><button class="primary">Inloggen</button><button type="button" class="ghost filebtn" id="signupBtn">Account aanmaken</button></div>
+      </form>
+      <div id="accIn" hidden>
+        <p id="accWho" style="margin:8px 0 0"></p>
+        <p class="hint" id="accSync"></p>
+        <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
+      </div>
+    </div>
     <div class="card">
       <h2>Gegevens</h2>
       <p class="hint" id="backupInfo"></p>
@@ -135,6 +150,8 @@
 <!-- Eigen bevestigingsvenster -->
 <dialog id="confirm"><p id="cMsg"></p><div class="row"><button class="ghost" value="no" id="cNo">Annuleren</button><button class="primary" id="cYes">Ja</button></div></dialog>
 
+<!-- Supabase-bibliotheek (vaste versie 2.120.0, mee in de app zodat ze offline in de cache zit) -->
+<script src="js/vendor/supabase.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

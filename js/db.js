@@ -46,11 +46,30 @@ function run(store, mode, action) {
   }));
 }
 
+// Elke wijziging meldt zich bij de synchronisatie (sync.js), behalve als ze
+// zelf van de server komt ({ silent: true }), anders zou ze eindeloos heen en weer gaan.
+// Alleen deze instellingen worden gesynchroniseerd; de rest (half ingevulde training, backup-datum) blijft lokaal.
+export const SYNCED_KV = ['plan', 'goal'];
+let changeListener = null;
+export const onChange = fn => { changeListener = fn; };
+const changed = (store, id, data) => changeListener?.(store, id, data);
+
 export const all = store => run(store, 'readonly', s => s.getAll());
-export const put = (store, record) => run(store, 'readwrite', s => s.put(record));
-export const remove = (store, id) => run(store, 'readwrite', s => s.delete(id));
+export const get = (store, id) => run(store, 'readonly', s => s.get(id));
+export async function put(store, record, { silent = false } = {}) {
+  await run(store, 'readwrite', s => s.put(record));
+  if (!silent) changed(store, record.id, record);
+}
+export async function remove(store, id, { silent = false } = {}) {
+  await run(store, 'readwrite', s => s.delete(id));
+  if (!silent) changed(store, id, null);
+}
 export const getKV = key => run('kv', 'readonly', s => s.get(key));
-export const setKV = (key, value) => run('kv', 'readwrite', s => s.put(value, key));
+export async function setKV(key, value, { silent = false } = {}) {
+  await run('kv', 'readwrite', s => s.put(value, key));
+  if (!silent && SYNCED_KV.includes(key)) changed('kv', key, value);
+}
+export const removeKV = key => run('kv', 'readwrite', s => s.delete(key));
 
 // Vraag de browser om onze gegevens niet zomaar op te ruimen als de gsm weinig plaats heeft.
 export async function askPersistent() {

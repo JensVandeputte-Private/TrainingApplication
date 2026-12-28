@@ -13,6 +13,8 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 | `js/app.js` | De logica: wat er gebeurt als je tikt, typt of opslaat. In de kop staat de inhoudstafel. |
 | `js/db.js` | De opslag, in **IndexedDB**: een kleine database in je browser. |
 | `js/plan.js` | Het standaardschema. Wordt alleen de eerste keer gebruikt. |
+| `js/sync.js` | De synchronisatie met Supabase (zie hieronder). |
+| `js/vendor/supabase.js` | De Supabase-bibliotheek, vaste versie 2.120.0, mee in de app zodat ze offline werkt. |
 | `js/charts.js` | De grafieken, zelf getekend als SVG. Zo is er geen externe bibliotheek nodig. |
 | `manifest.webmanifest` | Extra bestand 1: naam, icoon en kleur van de app. Hierdoor biedt Chrome "App installeren" aan. |
 | `sw.js` | Extra bestand 2: de **service worker**. Bewaart alle bestanden in een cache, zodat de app zonder internet opent. |
@@ -22,6 +24,25 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 - **State en render.** De gegevens staan in variabelen (`sessions`, `plan`, `state`…). Na elke wijziging bewaren we ze en tekenen we het scherm opnieuw met een `render…()`-functie. Dat is hetzelfde principe als in React, maar zonder framework.
 - **Vaste id's.** Elke oefening heeft een vaste code (`la1`, `ub3`…). Je kan de naam veranderen zonder dat je geschiedenis verloren gaat. Een vervanger krijgt een eigen code, zoals `la3:leg-press`.
 - **Geschatte max.** De grafiek "Geschatte max" gebruikt de formule van Epley: `gewicht × (1 + reps / 30)`. Zo kan je sets met verschillende herhalingen toch vergelijken.
+
+## Synchronisatie tussen toestellen (Supabase)
+
+De app werkt **offline first**:
+
+1. Alles gaat eerst naar de lokale database op je toestel. Daardoor is de app snel en werkt hij zonder bereik.
+2. Elke wijziging komt in een wachtrij, de *outbox*.
+3. Bij een sync stuurt de app eerst de outbox naar de server (**push**). Daarna haalt hij op wat er sinds de vorige keer op de server veranderd is (**pull**), bijvoorbeeld iets dat je op je pc hebt ingevuld.
+4. Zijn er twee wijzigingen aan hetzelfde record? Dan wint de laatste.
+
+De sync loopt bij het openen van de app, als het internet terugkomt, elke minuut, en kort na elke wijziging.
+
+**Op de server** staat één tabel, `records`, met één rij per record: `(user_id, env, store, id) → data`.
+
+- `env` is `prod` of `staging`, zodat testgegevens gescheiden blijven.
+- **Row Level Security** zorgt dat elke ingelogde gebruiker alleen zijn eigen rijen kan lezen en schrijven.
+- Daarom mag de *publishable key* gewoon in de code staan. De geheime *service_role key* hoort nooit in de app.
+
+Wat wordt gesynchroniseerd: trainingen, metingen, stappen en cardio, je schema en je doelgewicht. Een training die je half ingevuld hebt, blijft lokaal tot je hem opslaat.
 
 ## Online zetten met GitHub Pages
 

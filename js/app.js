@@ -209,8 +209,7 @@ function suggestion(x, key, i, k) {
 function renderTrain() {
   const d = dayById(state.day);
   $('#title').textContent = d.name;
-  const otherDays = `<div class="otherday"><span>Andere dag:</span>${plan.days.filter(z => z.id !== d.id).map(z => `<button class="chip" data-dayp="${esc(z.id)}">${esc(z.name)}</button>`).join('')}</div>`;
-  if (!d.x.length) { $('#exNav').innerHTML = otherDays; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
+  if (!d.x.length) { $('#exNav').innerHTML = ''; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
   const pos = Math.min(state.pos[d.id] || 0, d.x.length - 1);
   // per oefening: hoeveel sets afgevinkt van hoeveel
   const stat = x => { const n = setCount(x), k = (doneOf()[keyOf(x)] || []).filter(Boolean).length; return { n, k, full: k >= n, part: k > 0 && k < n }; };
@@ -221,7 +220,7 @@ function renderTrain() {
     <button class="exsel" id="exSel" aria-expanded="${listOpen}"><span><small>Oefening ${pos + 1} van ${d.x.length} · ${done} klaar</small>${esc(shownName(d.x[pos]))}</span><i>${listOpen ? '▴' : '▾'}</i></button>
     ${listOpen ? `<div class="exlist">${d.x.map((x, i) => { const st = stat(x);
       return `<button data-go="${i}" class="${i === pos ? 'cur' : ''}"><span class="n">${i + 1}</span><span class="nm">${esc(shownName(x))}<small>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</small></span>
-        <span class="st ${st.full ? 'full' : ''}">${st.full ? '✓' : `${st.k}/${st.n}`}</span></button>`; }).join('')}${otherDays}</div>` : ''}`;
+        <span class="st ${st.full ? 'full' : ''}">${st.full ? '✓' : `${st.k}/${st.n}`}</span></button>`; }).join('')}</div>` : ''}`;
 
   const x = d.x[pos], key = keyOf(x), sw = swapOf(x), vals = draftOf()[key] || [], dn = doneOf()[key] || [];
   const n = setCount(x), firstOpen = Array.from({ length: n }, (_, i) => i).find(i => !dn[i]);
@@ -275,7 +274,6 @@ $('#v-train').addEventListener('input', e => {
 $('#v-train').addEventListener('click', e => {
   const x = curEx();
   if (e.target.closest('#exSel')) { listOpen = !listOpen; renderTrain(); return; }
-  const dt = e.target.closest('[data-dayp]'); if (dt) { state.day = dt.dataset.dayp; openSwap = false; listOpen = false; saveState(); renderTrain(); return; }
   const go = e.target.closest('[data-go]'); if (go) { goEx(+go.dataset.go); return; }
   if (e.target.closest('#prevEx')) { goEx((state.pos[state.day] || 0) - 1); return; }
   if (e.target.closest('#nextEx')) { goEx((state.pos[state.day] || 0) + 1); return; }

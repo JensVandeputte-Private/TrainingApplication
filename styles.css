@@ -136,3 +136,9 @@ dialog .row button { margin-top: 0; }
 .accmsg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--okBg); color: var(--ink); }
 .accmsg.err { background: light-dark(#fde8e4, #3a1d18); }
 button:disabled { opacity: .55; cursor: default; }
+
+/* account-knop in de bovenbalk */
+.toprow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.accchip { min-height: 36px; padding: 0 14px; border-radius: 99px; background: rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 600; }
+.accchip.on { background: rgba(255,255,255,.12); font-weight: 500; }
+.field.code { font-size: 22px; letter-spacing: 6px; text-align: center; }

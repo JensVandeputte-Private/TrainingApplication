@@ -441,45 +441,60 @@ $('#importFile').addEventListener('change', async e => {
 });
 
 /* ---------- account en synchronisatie ---------- */
+const LOGIN_KEY = 'trainingsapp-login-email';   // e-mail waarnaar we een link stuurden (overleeft herladen)
+const pendingEmail = () => { try { return localStorage.getItem(LOGIN_KEY); } catch { return null; } };
+const setPending = v => { try { v ? localStorage.setItem(LOGIN_KEY, v) : localStorage.removeItem(LOGIN_KEY); } catch {} };
+
 function renderAccount() {
-  const u = sync.currentUser();
-  $('#loginForm').hidden = !!u; $('#accIn').hidden = !u;
+  const u = sync.currentUser(), pend = !u && pendingEmail();
+  $('#loginForm').hidden = !!u || !!pend; $('#codeForm').hidden = !pend; $('#accIn').hidden = !u;
+  // knop rechtsboven
+  const chip = $('#accChip'); chip.hidden = false;
+  chip.textContent = u ? 'Account' : 'Inloggen'; chip.classList.toggle('on', !!u);
+  if (pend) $('#codeInfo').innerHTML = `We stuurden een mail naar <b>${esc(pend)}</b>. Tik op de link in die mail, op dit toestel of een ander. Kijk ook bij spam.`;
   if (!u) return;
+  setPending(null);
   $('#accWho').textContent = `Ingelogd als ${u.email}`;
   const st = sync.state;
   $('#accSync').textContent = st.status === 'fout' ? `Laatste poging mislukt: ${st.error}` :
-    st.lastSync ? `Laatst gesynchroniseerd: ${new Date(st.lastSync).toLocaleString('nl-BE')}` : 'Nog niet gesynchroniseerd.';
+    st.lastSync ? `Laatst gesynchroniseerd: ${new Date(st.lastSync).toLocaleString('nl-BE')}` : 'Bezig met synchroniseren…';
 }
 // Melding in de accountkaart zelf, zodat je ze ziet waar je tikt.
 function accMsg(text, isError = false) {
   const m = $('#accMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', isError);
 }
-// Knoppen uitschakelen zolang een aanvraag loopt: zo stuur je niet per ongeluk tien keer hetzelfde.
-async function busy(fn) {
-  const btns = [$('#loginBtn'), $('#signupBtn')];
-  btns.forEach(b => b.disabled = true);
-  try { await fn(); } finally { btns.forEach(b => b.disabled = false); }
+// Knop uitschakelen zolang een aanvraag loopt.
+async function busy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
+// "Opnieuw sturen" pas na 60 seconden (zo wil Supabase het).
+let cooldown = 0, cdTimer = null;
+function startCooldown() {
+  cooldown = 60; clearInterval(cdTimer);
+  const tick = () => { const b = $('#resendBtn'); b.disabled = cooldown > 0; b.textContent = cooldown > 0 ? `Opnieuw sturen (${cooldown})` : 'Opnieuw sturen'; if (cooldown-- <= 0) clearInterval(cdTimer); };
+  tick(); cdTimer = setInterval(tick, 1000);
+}
+async function sendLink(email) {
+  accMsg('Mail versturen…');
+  try { await sync.sendLoginEmail(email); setPending(email); accMsg(''); startCooldown(); renderAccount(); $('#accCode').focus(); }
+  catch (err) { accMsg(err.message, true); }
 }
 $('#loginForm').addEventListener('submit', e => {
   e.preventDefault();
-  busy(async () => {
-    accMsg('Bezig met inloggen…');
-    try { await sync.login($('#accEmail').value.trim(), $('#accPass').value); $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
+  const email = $('#accEmail').value.trim();
+  if (email) busy($('#sendBtn'), () => sendLink(email));
+});
+$('#codeForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = $('#accCode').value.replace(/\s/g, '');
+  if (!/^\d{6,10}$/.test(code)) { accMsg('Vul de code uit de mail in (6 cijfers).', true); return; }
+  busy($('#codeBtn'), async () => {
+    accMsg('Inloggen…');
+    try { await sync.verifyCode(pendingEmail(), code); $('#accCode').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
     catch (err) { accMsg(err.message, true); }
   });
 });
-$('#signupBtn').addEventListener('click', () => {
-  const email = $('#accEmail').value.trim(), pass = $('#accPass').value;
-  if (!email || pass.length < 6) { accMsg('Vul je e-mail en een wachtwoord van minstens 6 tekens in.', true); return; }
-  busy(async () => {
-    accMsg('Account aanmaken…');
-    try {
-      const r = await sync.signUp(email, pass);
-      if (r === 'bevestigen') accMsg(`Gelukt! Er is een mail gestuurd naar ${email}. Klik op de link in die mail (kijk ook bij spam) en tik daarna hier op Inloggen.`);
-      else { $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Account aangemaakt en ingelogd.'); }
-    } catch (err) { accMsg(err.message, true); }
-  });
-});
+$('#resendBtn').addEventListener('click', () => busy($('#resendBtn'), () => sendLink(pendingEmail())));
+$('#otherEmail').addEventListener('click', () => { setPending(null); accMsg(''); renderAccount(); $('#accEmail').focus(); });
+$('#accChip').addEventListener('click', () => { show('plan'); setTimeout(() => $('#account').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); });
 $('#syncBtn').addEventListener('click', () => sync.sync());
 $('#logoutBtn').addEventListener('click', async () => {
   if (!(await ask('Uitloggen? Je gegevens blijven op dit toestel, maar worden niet meer gesynchroniseerd.', 'Uitloggen'))) return;
@@ -511,11 +526,11 @@ addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout
     document.querySelector('meta[name=theme-color]').content = '#ff6a1f';
   }
   await loadAll();
-  show('train'); setStatus();
+  show('train'); setStatus(); renderAccount();
   db.askPersistent();
   // Synchronisatie starten: bij nieuwe gegevens van de server alles opnieuw laden en tekenen.
   sync.start({
-    onStatus: () => { setStatus(); if (view === 'plan') renderAccount(); },
+    onStatus: () => { setStatus(); renderAccount(); },
     onData: async () => {
       await loadAll(); setStatus();
       const typing = document.activeElement?.matches?.('input, select') ;

@@ -33,7 +33,8 @@ function getClient() {
   if (client) return client;
   if (!window.supabase?.createClient) return null;
   client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'trainingsapp-auth' },
+    // implicit: de inloglink werkt ook als je hem op een ander toestel opent dan waar je hem aanvroeg.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'trainingsapp-auth' },
   });
   return client;
 }
@@ -122,6 +123,7 @@ function nlError(error) {
 }
 async function afterLogin(u) {
   user = u;
+  setStatus('bezig');
   // Ander account dan vorige keer op dit toestel (of eerste keer)? Dan alles opnieuw uitwisselen.
   if ((await db.getKV('syncUser')) !== u.id) {
     await db.setKV('syncUser', u.id);
@@ -131,21 +133,17 @@ async function afterLogin(u) {
   await sync();
 }
 
-export async function login(email, password) {
+// Inloggen zonder wachtwoord: Supabase mailt een link (en een code, als het mailsjabloon die bevat).
+// Bestaat er nog geen account voor dit e-mailadres, dan wordt het meteen aangemaakt.
+export async function sendLoginEmail(email) {
   const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar (bibliotheek niet geladen).');
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   if (error) throw new Error(nlError(error));
-  await afterLogin(data.user);
-  return data.user;
 }
-
-export async function signUp(email, password) {
-  const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar.');
-  const redirect = location.origin + location.pathname;
-  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirect } });
-  if (error) throw new Error(nlError(error));
-  if (data.session) { await afterLogin(data.user); return 'ingelogd'; }
-  return 'bevestigen';   // Supabase stuurt eerst een bevestigingsmail
+export async function verifyCode(email, code) {
+  const { data, error } = await getClient().auth.verifyOtp({ email, token: code, type: 'email' });
+  if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'Deze code klopt niet of is verlopen. Vraag een nieuwe aan.' : nlError(error));
+  await afterLogin(data.user);
 }
 
 export async function logout() {
@@ -163,8 +161,13 @@ export async function start({ onStatus, onData }) {
   state.lastSync = await db.getKV('lastSync');
   const sb = getClient();
   if (!sb) { setStatus('uit'); return; }
+  // Ingelogd via de link in de mail (ook in een ander tabblad)? Dan meteen starten.
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session?.user && user?.id !== session.user.id) setTimeout(() => afterLogin(session.user), 0);
+  });
   const { data } = await sb.auth.getSession();
-  if (data.session?.user) await afterLogin(data.session.user); else setStatus('uit');
+  if (data.session?.user) { if (user?.id !== data.session.user.id) await afterLogin(data.session.user); }
+  else setStatus('uit');
   // Opnieuw synchroniseren als het internet terugkomt, als je de app opnieuw opent, en elke minuut.
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });

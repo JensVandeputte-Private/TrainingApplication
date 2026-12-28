@@ -14,7 +14,7 @@
 <body>
 <!-- De bovenbalk: titel + korte status -->
 <header class="top">
-  <h1 id="title">Training</h1>
+  <div class="toprow"><h1 id="title">Training</h1><button class="accchip" id="accChip" hidden>Inloggen</button></div>
   <p id="status"></p>
 </header>
 
@@ -100,20 +100,27 @@
 
   <!-- 5. SCHEMA: oefeningen aanpassen + backup -->
   <section id="v-plan" class="view" hidden>
-    <div class="chips" id="planTabs"></div>
-    <div class="card" id="dayEdit"></div>
-    <div id="planList"></div>
-    <button class="ghost wide" id="addEx">+ Oefening toevoegen</button>
-    <div class="row"><button class="ghost" id="addDay">+ Dag toevoegen</button><button class="ghost danger" id="delDay">Dag verwijderen</button></div>
     <!-- Account: inloggen om te synchroniseren tussen toestellen -->
     <div class="card" id="account">
       <h2>Account en synchronisatie</h2>
+      <!-- Stap 1: e-mail invullen -->
       <form id="loginForm">
-        <p class="hint">Log in om dezelfde gegevens te zien op je gsm en je pc.</p>
-        <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" required></label>
-        <label style="margin-top:8px">Wachtwoord<input type="password" id="accPass" class="field" autocomplete="current-password" minlength="6" required></label>
-        <div class="row"><button class="primary" id="loginBtn">Inloggen</button><button type="button" class="ghost filebtn" id="signupBtn">Account aanmaken</button></div>
+        <p class="hint">Geen wachtwoord nodig: je krijgt een mail met een inloglink.</p>
+        <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" inputmode="email" required></label>
+        <button class="primary" id="sendBtn">Stuur inloglink</button>
       </form>
+      <!-- Stap 2: link in de mail aantikken, of de code invullen -->
+      <form id="codeForm" hidden>
+        <p id="codeInfo" style="margin:8px 0 0"></p>
+        <label style="margin-top:10px">Of vul de code uit de mail in<input id="accCode" class="field code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+        <button class="primary" id="codeBtn">Inloggen met code</button>
+        <div class="row"><button type="button" class="ghost filebtn" id="resendBtn">Opnieuw sturen</button><button type="button" class="ghost filebtn" id="otherEmail">Ander e-mailadres</button></div>
+      </form>
+      <div id="accIn" hidden>
+        <p id="accWho" style="margin:8px 0 0"></p>
+        <p class="hint" id="accSync"></p>
+        <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
+      </div>
       <p class="accmsg" id="accMsg" role="status" aria-live="polite" hidden></p>
       <div id="accIn" hidden>
         <p id="accWho" style="margin:8px 0 0"></p>
@@ -121,6 +128,11 @@
         <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
       </div>
     </div>
+    <div class="chips" id="planTabs"></div>
+    <div class="card" id="dayEdit"></div>
+    <div id="planList"></div>
+    <button class="ghost wide" id="addEx">+ Oefening toevoegen</button>
+    <div class="row"><button class="ghost" id="addDay">+ Dag toevoegen</button><button class="ghost danger" id="delDay">Dag verwijderen</button></div>
     <div class="card">
       <h2>Gegevens</h2>
       <p class="hint" id="backupInfo"></p>

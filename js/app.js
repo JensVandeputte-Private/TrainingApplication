@@ -66,7 +66,7 @@ let plan, sessions = [], body = [], activity = [], goal = null;
 //   day: gekozen dag · draft: ingevulde sets · done: afgevinkte sets · extra: extra sets
 //   pos: welke oefening open staat · started: starttijd · note: algemene notitie · exNote: notitie per oefening · swap: vervangers
 let state = { day: null, draft: {}, done: {}, extra: {}, pos: {}, started: {}, note: {}, exNote: {}, swap: {} };
-let view = 'start', planDay = null, openSwap = false, metric = 'e1rm', progTab = 'kracht';
+let view = 'start', planDay = null, openSwap = false, listOpen = false, metric = 'e1rm', progTab = 'kracht';
 
 async function loadAll() {
   plan = (await db.getKV('plan')) || structuredClone(DEFAULT_PLAN);
@@ -209,11 +209,19 @@ function suggestion(x, key, i, k) {
 function renderTrain() {
   const d = dayById(state.day);
   $('#title').textContent = d.name;
-  $('#dayTabs').innerHTML = plan.days.map(z => `<button data-d="${esc(z.id)}" aria-pressed="${z.id === d.id}">${esc(z.name)}<small>${esc(z.focus || '')}</small></button>`).join('');
-  if (!d.x.length) { $('#exNav').innerHTML = ''; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
-  let pos = Math.min(state.pos[d.id] || 0, d.x.length - 1);
-  $('#exNav').innerHTML = d.x.map((x, i) => `<button data-go="${i}" class="${i === pos ? 'cur' : ''} ${isFull(x) ? 'full' : ''}">${i + 1}. ${esc(shownName(x))}</button>`).join('');
-  document.querySelector('#exNav .cur')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const otherDays = `<div class="otherday"><span>Andere dag:</span>${plan.days.filter(z => z.id !== d.id).map(z => `<button class="chip" data-dayp="${esc(z.id)}">${esc(z.name)}</button>`).join('')}</div>`;
+  if (!d.x.length) { $('#exNav').innerHTML = otherDays; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
+  const pos = Math.min(state.pos[d.id] || 0, d.x.length - 1);
+  // per oefening: hoeveel sets afgevinkt van hoeveel
+  const stat = x => { const n = setCount(x), k = (doneOf()[keyOf(x)] || []).filter(Boolean).length; return { n, k, full: k >= n, part: k > 0 && k < n }; };
+  const done = d.x.filter(x => stat(x).full).length;
+  $('#exNav').innerHTML = `
+    <div class="segbar" role="group" aria-label="Voortgang: ${done} van ${d.x.length} oefeningen klaar">${d.x.map((x, i) => { const st = stat(x);
+      return `<button data-go="${i}" class="${st.full ? 'full' : st.part ? 'part' : ''} ${i === pos ? 'cur' : ''}" aria-label="${i + 1}. ${esc(shownName(x))}"></button>`; }).join('')}</div>
+    <button class="exsel" id="exSel" aria-expanded="${listOpen}"><span><small>Oefening ${pos + 1} van ${d.x.length} · ${done} klaar</small>${esc(shownName(d.x[pos]))}</span><i>${listOpen ? '▴' : '▾'}</i></button>
+    ${listOpen ? `<div class="exlist">${d.x.map((x, i) => { const st = stat(x);
+      return `<button data-go="${i}" class="${i === pos ? 'cur' : ''}"><span class="n">${i + 1}</span><span class="nm">${esc(shownName(x))}<small>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</small></span>
+        <span class="st ${st.full ? 'full' : ''}">${st.full ? '✓' : `${st.k}/${st.n}`}</span></button>`; }).join('')}${otherDays}</div>` : ''}`;
 
   const x = d.x[pos], key = keyOf(x), sw = swapOf(x), vals = draftOf()[key] || [], dn = doneOf()[key] || [];
   const n = setCount(x), firstOpen = Array.from({ length: n }, (_, i) => i).find(i => !dn[i]);
@@ -228,7 +236,6 @@ function renderTrain() {
       <button class="chk" data-chk="${i}" aria-label="Set ${i + 1} klaar">✓</button></div>`).join('');
   const ref = refOf(x), last = pos === d.x.length - 1;
   $('#exFocus').innerHTML = `<div class="focus ${x.c ? 'cardio' : ''}">
-      <div class="num">Oefening ${pos + 1} van ${d.x.length}</div>
       <h2>${esc(shownName(x))}</h2>
       ${sw ? `<div class="alt swapped">in plaats van ${esc(x.n)}</div>` : x.a ? `<div class="alt">${esc(x.a)}</div>` : ''}
       <div class="target"><span>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</span>${x.rest ? `<span>rust ${restLabel(x.rest)}</span>` : ''}</div>
@@ -250,7 +257,7 @@ function renderTrain() {
     </div>
     ${!last ? '<button class="ghost wide" id="finishBtn2">Training nu afronden</button>' : ''}`;
 }
-function goEx(i) { const d = dayById(state.day); state.pos[d.id] = Math.max(0, Math.min(i, d.x.length - 1)); openSwap = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
+function goEx(i) { const d = dayById(state.day); state.pos[d.id] = Math.max(0, Math.min(i, d.x.length - 1)); openSwap = false; listOpen = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
 const curEx = () => { const d = dayById(state.day); return d.x[Math.min(state.pos[d.id] || 0, d.x.length - 1)]; };
 function setVal(key, i, k, v) {
   const arr = draftOf()[key] ??= [];
@@ -267,7 +274,8 @@ $('#v-train').addEventListener('input', e => {
 });
 $('#v-train').addEventListener('click', e => {
   const x = curEx();
-  const dt = e.target.closest('#dayTabs [data-d]'); if (dt) { state.day = dt.dataset.d; openSwap = false; saveState(); renderTrain(); return; }
+  if (e.target.closest('#exSel')) { listOpen = !listOpen; renderTrain(); return; }
+  const dt = e.target.closest('[data-dayp]'); if (dt) { state.day = dt.dataset.dayp; openSwap = false; listOpen = false; saveState(); renderTrain(); return; }
   const go = e.target.closest('[data-go]'); if (go) { goEx(+go.dataset.go); return; }
   if (e.target.closest('#prevEx')) { goEx((state.pos[state.day] || 0) - 1); return; }
   if (e.target.closest('#nextEx')) { goEx((state.pos[state.day] || 0) + 1); return; }

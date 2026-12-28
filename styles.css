@@ -103,11 +103,6 @@ label .field { margin-top: 4px; }
 .ready span { color: var(--ok); font-weight: 600; white-space: nowrap; }
 
 /* ---------- training: één oefening tegelijk ---------- */
-.exnav { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 4px; padding-bottom: 4px; scrollbar-width: none; }
-.exnav button { flex: none; min-height: 34px; padding: 0 10px; border-radius: 99px; background: var(--s1); font-size: 13px; color: var(--mute); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exnav button.cur { background: var(--ink); color: var(--bg); font-weight: 700; }
-.exnav button.full { color: var(--ok); }
-.exnav button.cur.full { background: var(--ok); color: #06210f; }
 .focus { background: var(--s1); border-radius: 22px; padding: 16px; margin-top: 8px; }
 .focus .num { font-size: 13px; color: var(--mute); font-weight: 600; }
 .focus h2 { font-size: 34px; margin-top: 2px; }
@@ -256,3 +251,26 @@ dialog .row button { margin-top: 0; }
 .prevnote { font-size: 14px; margin: 6px 0 0; background: var(--s2); border-radius: 12px; padding: 8px 10px; }
 .prevnote span { color: var(--mute); font-size: 12px; }
 .hnote { font-style: normal; color: var(--ink); font-size: 13px; }
+
+/* training: voortgangsbalk en uitklapbare lijst */
+.segbar { display: flex; gap: 4px; margin-top: 4px; }
+.segbar button { flex: 1; min-height: 22px; height: 22px; padding: 0; background: none; border-radius: 0; position: relative; }
+.segbar button::after { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 99px; background: var(--s2); }
+.segbar button.part::after { background: linear-gradient(90deg, var(--ok) 50%, var(--s2) 50%); }
+.segbar button.full::after { background: var(--ok); }
+.segbar button.cur::after { background: var(--acc); top: 6px; height: 10px; }
+.exsel { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; background: var(--s1); border-radius: 16px; padding: 10px 14px; text-align: left; }
+.exsel span { flex: 1; font-weight: 600; }
+.exsel small { display: block; font-size: 12px; color: var(--mute); font-weight: 500; }
+.exsel i { font-style: normal; color: var(--mute); font-size: 18px; }
+.exlist { background: var(--s1); border-radius: 16px; margin-top: 6px; padding: 6px; }
+.exlist > button { display: flex; align-items: center; gap: 12px; width: 100%; background: none; text-align: left; padding: 8px; border-radius: 12px; }
+.exlist > button.cur { background: var(--s2); }
+.exlist .n { font-family: var(--head); font-size: 20px; color: var(--mute); width: 20px; text-align: center; flex: none; }
+.exlist .nm { flex: 1; font-weight: 600; font-size: 15px; }
+.exlist .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--mute); }
+.exlist .st { font-size: 13px; color: var(--mute); font-weight: 700; flex: none; min-width: 32px; text-align: right; }
+.exlist .st.full { color: var(--ok); font-size: 18px; }
+.otherday { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 8px 6px; border-top: 1px solid var(--line); margin-top: 6px; }
+.otherday span { font-size: 13px; color: var(--mute); margin-right: 4px; }
+.otherday .chip { min-height: 34px; font-size: 13px; }

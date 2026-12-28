@@ -4,7 +4,7 @@
 //
 // Pas je een bestand aan en zet je het online? Verhoog dan VERSIE hieronder,
 // anders blijven gsm's de oude versie uit de cache tonen.
-const VERSIE = 'trainingsapp-v10';
+const VERSIE = 'trainingsapp-v11';
 // De cache krijgt de map van de app in zijn naam (bv. ".../staging/"),
 // zodat de echte app en de testversie elkaars cache niet opruimen.
 const CACHE = VERSIE + '@' + self.registration.scope;

@@ -343,15 +343,19 @@ function finishSheet() {
     if (before && best > before + 0.1) prs.push(`${nameOfKey(k)}: <b>${fmtNum(best)} kg</b> geschatte max (was ${fmtNum(before)})`);
   }
   const mins = state.started[state.day] ? Math.max(1, Math.round((Date.now() - state.started[state.day]) / 60000)) : null;
+  const prevS = sessions.find(s => s.dayId === d.id || s.day === d.name);
+  let prevVol = 0;
+  if (prevS) for (const [k, e] of Object.entries(prevS.entries || {})) if (!exById(k.split(':')[0])?.c) e.forEach(v => prevVol += (v[0] || 0) * (v[1] || 0));
+  const stats = { d, vol, sets, mins, prs, prevVol };
   openSheet(`${d.name} afronden`, `
     <div class="sum"><div><b>${sets}</b>sets</div><div><b>${Math.round(vol).toLocaleString('nl-BE')}</b>kg volume</div><div><b>${mins ?? '–'}</b>minuten</div></div>
     ${prs.length ? `<h3 style="margin-top:14px">Nieuwe records</h3><ul class="prs">${prs.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}
     ${exNotes.length ? `<h3 style="margin-top:14px">Notities</h3><ul class="prs">${exNotes.map(([k, t]) => `<li><b style="color:var(--ink)">${esc(nameOfKey(k))}:</b> ${esc(t)}</li>`).join('')}</ul>` : ''}
     <label style="margin-top:14px">Algemene notitie (optioneel)<input id="finNote" class="field" value="${esc(state.note[state.day] || '')}" placeholder="Hoe voelde de training?"></label>
     <button class="primary" id="finSave">Training opslaan</button>`);
-  $('#finSave').onclick = () => saveSession(mins);
+  $('#finSave').onclick = () => saveSession(mins, stats);
 }
-async function saveSession(mins) {
+async function saveSession(mins, stats) {
   const { d, entries, names, notes } = collect();
   const rec = { id: newId('s'), date: today(), dayId: d.id, day: d.name, savedAt: Date.now(), entries, names, notes, note: ($('#finNote')?.value || '').trim(), minutes: mins };
   try {
@@ -361,8 +365,42 @@ async function saveSession(mins) {
     state.day = nextDayId(); openSwap = false;
     await db.setKV('state', state);
     closeSheet(); show('start');
-    flash(`${d.name} opgeslagen. Volgende keer: ${dayById(state.day).name}.`);
+    flash(`Volgende keer: ${dayById(state.day).name}.`);
+    const wk = weekStart(today());
+    showDone({ ...stats, weekCount: sessions.filter(s => weekStart(s.date) === wk).length });
   } catch { flash('Opslaan lukte niet. Je invoer staat er nog.'); }
+}
+
+// Een tastbare vergelijking voor het totaal getilde gewicht.
+const COMPARE = [[60, 'een wasmachine', 'wasmachines'], [250, 'een piano', "piano's"], [500, 'een paard', 'paarden'],
+  [1200, 'een auto', "auto's"], [1500, 'een nijlpaard', 'nijlpaarden'], [5000, 'een olifant', 'olifanten']];
+function compareText(kg) {
+  const fit = [...COMPARE].reverse().find(([w]) => kg >= w * 0.9);
+  if (!fit) return '';
+  const n = Math.round((kg / fit[0]) * 10) / 10;
+  return n < 1.15 ? `Ongeveer evenveel als ${fit[1]}.` : `Zoveel als ${n.toLocaleString('nl-BE')} ${fit[2]}.`;
+}
+function showDone(stats) {
+  const { d, vol, sets, mins, prs, prevVol, weekCount } = stats;
+  const diff = prevVol ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
+  $('#doneView').innerHTML = `<div class="donein">
+    <p class="dlab" id="doneTitle">${esc(d.name)} afgerond</p>
+    <div class="dnum"><b id="doneKg">0</b><span>kg</span></div>
+    <p class="dsub">vandaag getild${compareText(vol) ? `. ${esc(compareText(vol))}` : ''}</p>
+    <div class="sum">
+      <div><b>${sets}</b>sets</div>
+      <div><b>${mins ?? '–'}</b>${mins === 1 ? 'minuut' : 'minuten'}</div>
+      <div><b>${weekCount}</b>${weekCount === 1 ? 'training' : 'trainingen'} deze week</div>
+    </div>
+    ${diff != null ? `<p class="dcomp ${diff >= 0 ? 'up' : ''}">${diff >= 0 ? '+' : ''}${diff}% volume vergeleken met je vorige ${esc(d.name)}</p>` : ''}
+    ${prs.length ? `<div class="dprs"><h3>Nieuwe records</h3><ul class="prs">${prs.map(p => `<li>${p}</li>`).join('')}</ul></div>` : ''}
+    <button class="primary" id="doneOk">Klaar</button></div>`;
+  $('#doneView').hidden = false; document.body.classList.add('noscroll');
+  // het getal telt even op (niet als je minder beweging wil)
+  const el = $('#doneKg'), fmt = v => Math.round(v).toLocaleString('nl-BE');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) el.textContent = fmt(vol);
+  else { const t0 = performance.now(), dur = 900; const step = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = fmt(vol * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  $('#doneOk').onclick = () => { $('#doneView').hidden = true; document.body.classList.remove('noscroll'); };
 }
 
 /* ======================= 6. Voortgang ======================= */

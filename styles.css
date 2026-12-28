@@ -271,3 +271,17 @@ dialog .row button { margin-top: 0; }
 .exlist .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--mute); }
 .exlist .st { font-size: 13px; color: var(--mute); font-weight: 700; flex: none; min-width: 32px; text-align: right; }
 .exlist .st.full { color: var(--ok); font-size: 18px; }
+
+/* afsluitscherm na een training: sober */
+.wrapup { position: fixed; inset: 0; z-index: 35; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); animation: fade .25s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+.donein { width: 100%; max-width: 420px; text-align: center; }
+.dlab { color: var(--accInk); font-weight: 700; font-size: 14px; margin: 0; }
+.dnum { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 8px; }
+.dnum b { font-family: var(--head); font-weight: 700; font-size: 84px; line-height: 1; font-variant-numeric: tabular-nums; }
+.dnum span { font-family: var(--head); font-size: 30px; color: var(--mute); }
+.dsub { color: var(--mute); margin: 6px 0 20px; font-size: 15px; }
+.dcomp { font-size: 14px; color: var(--mute); margin: 14px 0 0; }
+.dcomp.up { color: var(--ok); }
+.dprs { text-align: left; background: var(--s1); border-radius: 16px; padding: 12px 14px; margin-top: 16px; }
+.donein .primary { margin-top: 24px; }

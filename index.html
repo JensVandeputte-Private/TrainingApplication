@@ -112,8 +112,9 @@
         <p class="hint">Log in om dezelfde gegevens te zien op je gsm en je pc.</p>
         <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" required></label>
         <label style="margin-top:8px">Wachtwoord<input type="password" id="accPass" class="field" autocomplete="current-password" minlength="6" required></label>
-        <div class="row"><button class="primary">Inloggen</button><button type="button" class="ghost filebtn" id="signupBtn">Account aanmaken</button></div>
+        <div class="row"><button class="primary" id="loginBtn">Inloggen</button><button type="button" class="ghost filebtn" id="signupBtn">Account aanmaken</button></div>
       </form>
+      <p class="accmsg" id="accMsg" role="status" aria-live="polite" hidden></p>
       <div id="accIn" hidden>
         <p id="accWho" style="margin:8px 0 0"></p>
         <p class="hint" id="accSync"></p>

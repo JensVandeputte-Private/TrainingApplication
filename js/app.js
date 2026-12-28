@@ -450,19 +450,35 @@ function renderAccount() {
   $('#accSync').textContent = st.status === 'fout' ? `Laatste poging mislukt: ${st.error}` :
     st.lastSync ? `Laatst gesynchroniseerd: ${new Date(st.lastSync).toLocaleString('nl-BE')}` : 'Nog niet gesynchroniseerd.';
 }
-$('#loginForm').addEventListener('submit', async e => {
+// Melding in de accountkaart zelf, zodat je ze ziet waar je tikt.
+function accMsg(text, isError = false) {
+  const m = $('#accMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', isError);
+}
+// Knoppen uitschakelen zolang een aanvraag loopt: zo stuur je niet per ongeluk tien keer hetzelfde.
+async function busy(fn) {
+  const btns = [$('#loginBtn'), $('#signupBtn')];
+  btns.forEach(b => b.disabled = true);
+  try { await fn(); } finally { btns.forEach(b => b.disabled = false); }
+}
+$('#loginForm').addEventListener('submit', e => {
   e.preventDefault();
-  try { flash('Inloggen…'); await sync.login($('#accEmail').value.trim(), $('#accPass').value); $('#accPass').value = ''; renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
-  catch (err) { flash(err.message); }
+  busy(async () => {
+    accMsg('Bezig met inloggen…');
+    try { await sync.login($('#accEmail').value.trim(), $('#accPass').value); $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
+    catch (err) { accMsg(err.message, true); }
+  });
 });
-$('#signupBtn').addEventListener('click', async () => {
+$('#signupBtn').addEventListener('click', () => {
   const email = $('#accEmail').value.trim(), pass = $('#accPass').value;
-  if (!email || pass.length < 6) { flash('Vul je e-mail en een wachtwoord van minstens 6 tekens in.'); return; }
-  try {
-    const r = await sync.signUp(email, pass);
-    if (r === 'bevestigen') flash('Bevestig je e-mailadres via de mail van Supabase en log daarna hier in.');
-    else { $('#accPass').value = ''; renderAccount(); flash('Account aangemaakt en ingelogd.'); }
-  } catch (err) { flash(err.message); }
+  if (!email || pass.length < 6) { accMsg('Vul je e-mail en een wachtwoord van minstens 6 tekens in.', true); return; }
+  busy(async () => {
+    accMsg('Account aanmaken…');
+    try {
+      const r = await sync.signUp(email, pass);
+      if (r === 'bevestigen') accMsg(`Gelukt! Er is een mail gestuurd naar ${email}. Klik op de link in die mail (kijk ook bij spam) en tik daarna hier op Inloggen.`);
+      else { $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Account aangemaakt en ingelogd.'); }
+    } catch (err) { accMsg(err.message, true); }
+  });
 });
 $('#syncBtn').addEventListener('click', () => sync.sync());
 $('#logoutBtn').addEventListener('click', async () => {

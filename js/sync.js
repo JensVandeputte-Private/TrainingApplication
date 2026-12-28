@@ -109,6 +109,17 @@ export async function sync() {
 }
 
 /* ---------- inloggen ---------- */
+// Foutmeldingen van Supabase in begrijpelijk Nederlands.
+function nlError(error) {
+  const code = error.code || '', msg = error.message || '';
+  if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail van Supabase (kijk ook bij spam) en log daarna in.';
+  if (code === 'invalid_credentials' || /Invalid login credentials/i.test(msg)) return 'E-mail of wachtwoord klopt niet.';
+  if (code === 'over_email_send_rate_limit' || error.status === 429) return 'Even geduld: er is net al een mail verstuurd. Probeer het binnen een minuut opnieuw, of kijk eerst in je mailbox.';
+  if (code === 'user_already_exists' || /already registered/i.test(msg)) return 'Er bestaat al een account met dit e-mailadres. Tik op Inloggen.';
+  if (code === 'weak_password' || /password/i.test(msg)) return 'Kies een sterker wachtwoord (minstens 6 tekens).';
+  if (/fetch|network/i.test(msg)) return 'Geen verbinding met de server. Controleer je internet.';
+  return msg;
+}
 async function afterLogin(u) {
   user = u;
   // Ander account dan vorige keer op dit toestel (of eerste keer)? Dan alles opnieuw uitwisselen.
@@ -123,7 +134,7 @@ async function afterLogin(u) {
 export async function login(email, password) {
   const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar (bibliotheek niet geladen).');
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail of wachtwoord klopt niet.' : error.message);
+  if (error) throw new Error(nlError(error));
   await afterLogin(data.user);
   return data.user;
 }
@@ -132,7 +143,7 @@ export async function signUp(email, password) {
   const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar.');
   const redirect = location.origin + location.pathname;
   const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirect } });
-  if (error) throw error;
+  if (error) throw new Error(nlError(error));
   if (data.session) { await afterLogin(data.user); return 'ingelogd'; }
   return 'bevestigen';   // Supabase stuurt eerst een bevestigingsmail
 }

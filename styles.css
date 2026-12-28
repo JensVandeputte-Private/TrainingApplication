@@ -131,3 +131,8 @@ details.tip summary { cursor: pointer; min-height: 28px; }
 dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); max-width: 340px; width: calc(100% - 32px); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog .row button { margin-top: 0; }
+
+/* melding in de accountkaart */
+.accmsg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--okBg); color: var(--ink); }
+.accmsg.err { background: light-dark(#fde8e4, #3a1d18); }
+button:disabled { opacity: .55; cursor: default; }

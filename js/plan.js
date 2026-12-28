@@ -23,8 +23,8 @@ export const DEFAULT_PLAN = {
       { id: 'ua3', n: 'Incline dumbbell press 30°', a: 'of incline machine press', s: 3, r: '8-12', rest: 90, t: 'Bovenste borst, gecontroleerd zakken.', alts: ['Incline machine press', 'Incline Smith press'] },
       { id: 'ua4', n: 'Seated cable row', s: 3, r: '8-12', rest: 90, t: 'Schouderbladen samenknijpen, niet zwaaien met je rug.', alts: ['Machine row', '1-arm dumbbell row', 'Chest-supported row'] },
       { id: 'ua5', n: 'Lateral raise', a: 'dumbbell of kabel', s: 3, r: '12-15', rest: 60, t: 'Licht en gecontroleerd. Laatste set mag tot falen.', alts: ['Cable lateral raise', 'Machine lateral raise', 'Close grip shoulder press'] },
-      { id: 'ua6', n: 'Superset: biceps curl', a: 'dumbbell', s: 3, r: '10-12', rest: 0, t: 'Meteen door naar de triceps pushdown.', alts: ['Cable curl', 'Machine curl', 'Barbell curl'] },
-      { id: 'ua7', n: 'Superset: triceps pushdown', a: 'kabel', s: 3, r: '10-15', rest: 75, t: 'Rust pas na beide oefeningen.', alts: ['Overhead cable extension', 'Dip machine', 'Skull crushers'] },
+      { id: 'ua6', n: 'Biceps curl', a: 'dumbbell', s: 3, r: '10-12', rest: 0, g: 'ss-ua', t: 'Superset: meteen door naar de triceps pushdown.', alts: ['Cable curl', 'Machine curl', 'Barbell curl'] },
+      { id: 'ua7', n: 'Triceps pushdown', a: 'kabel', s: 3, r: '10-15', rest: 75, g: 'ss-ua', t: 'Rust pas na beide oefeningen.', alts: ['Overhead cable extension', 'Dip machine', 'Skull crushers'] },
       { id: 'ua8', n: 'Finisher: incline walk of fiets', s: 1, r: '10-12 min', rest: 0, c: true, t: 'Stevig tempo: je kan nog net praten.', alts: CARDIO },
     ]},
     { id: 'la', name: 'Lower A', focus: 'Quadriceps', x: [
@@ -43,8 +43,8 @@ export const DEFAULT_PLAN = {
       { id: 'ub3', n: 'Machine chest press of pec deck', a: 'of cable fly', s: 3, r: '10-12', rest: 90, t: 'Gecontroleerd, volle beweging.', alts: ['Cable fly', 'Dumbbell bench press', 'Dip machine'] },
       { id: 'ub4', n: 'Lat pulldown, smalle greep', a: 'of assisted pull-up', s: 3, r: '10-12', rest: 90, t: 'Andere greep dan op Upper A.', alts: ['Lat pulldown, brede greep', '1-arm cable pulldown', 'Pull-up'] },
       { id: 'ub5', n: 'Reverse pec deck', a: 'of face pull', s: 3, r: '12-15', rest: 60, t: 'Achterkant schouder, goed voor je houding.', alts: ['Face pull', 'Rear delt dumbbell fly'] },
-      { id: 'ub6', n: 'Superset: hammer curl', s: 3, r: '10-12', rest: 0, t: 'Meteen door naar de triceps extension.', alts: ['Rope cable curl', 'Preacher curl', 'Dumbbell curl'] },
-      { id: 'ub7', n: 'Superset: overhead triceps extension', a: 'kabel of dumbbell', s: 3, r: '10-15', rest: 75, t: 'Rust pas na beide oefeningen.', alts: ['Triceps pushdown', 'Skull crushers', 'Dip machine'] },
+      { id: 'ub6', n: 'Hammer curl', s: 3, r: '10-12', rest: 0, g: 'ss-ub', t: 'Superset: meteen door naar de triceps extension.', alts: ['Rope cable curl', 'Preacher curl', 'Dumbbell curl'] },
+      { id: 'ub7', n: 'Overhead triceps extension', a: 'kabel of dumbbell', s: 3, r: '10-15', rest: 75, g: 'ss-ub', t: 'Rust pas na beide oefeningen.', alts: ['Triceps pushdown', 'Skull crushers', 'Dip machine'] },
       { id: 'ub8', n: 'Finisher: intervallen fiets of roeier', s: 1, r: '10 min', rest: 0, c: true, t: '30 sec hard, 60 sec rustig, 6-7 rondes.', alts: CARDIO },
     ]},
     { id: 'lb', name: 'Lower B', focus: 'Bilspieren & hamstrings', x: [

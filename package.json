@@ -1,0 +1,14 @@
+{
+  "name": "trainingslog",
+  "private": true,
+  "type": "module",
+  "description": "Trainingslog PWA. Dit bestand is alleen nodig voor de tests: de app zelf heeft geen installatie nodig.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

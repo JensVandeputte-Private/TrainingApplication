@@ -1,4 +1,6 @@
-# Zet de app online via GitHub Pages, telkens als je naar main of staging pusht.
+# Test de app en zet ze online via GitHub Pages, telkens als je naar main of staging pusht.
+# Bij een pull request worden alleen de tests uitgevoerd.
+# Falen de tests, dan wordt er niets online gezet: je app blijft op de vorige (werkende) versie.
 #   main    -> https://jensvandeputte-private.github.io/TrainingApplication/
 #   staging -> https://jensvandeputte-private.github.io/TrainingApplication/staging/
 name: Online zetten
@@ -6,6 +8,7 @@ name: Online zetten
 on:
   push:
     branches: [main, staging]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,7 +21,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (rekenkern)
+        run: npm test
+      - name: Browser installeren
+        run: npx playwright install --with-deps chromium
+      - name: Browsertests (de app doorklikken)
+        run: npm run test:e2e
+
   deploy:
+    name: Online zetten
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -41,10 +66,10 @@ jobs:
       - name: Site samenstellen
         run: |
           mkdir -p _site
-          rsync -a --exclude .git --exclude .github main/ _site/
+          rsync -a --exclude .git --exclude .github --exclude node_modules --exclude tests main/ _site/
           if [ -f staging/index.html ]; then
             mkdir -p _site/staging
-            rsync -a --exclude .git --exclude .github staging/ _site/staging/
+            rsync -a --exclude .git --exclude .github --exclude node_modules --exclude tests staging/ _site/staging/
             # De testversie krijgt een eigen naam en een oranje kleur
             sed -i 's/"name": "Trainingslog"/"name": "Trainingslog STAGING"/; s/"short_name": "Trainingslog"/"short_name": "TL staging"/; s/#1d3fd8/#ff6a1f/g' _site/staging/manifest.webmanifest
           fi

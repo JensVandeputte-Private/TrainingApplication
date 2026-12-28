@@ -18,6 +18,8 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 | `js/vendor/supabase.js` | De Supabase-bibliotheek, vaste versie 2.120.0, mee in de app zodat ze offline werkt. |
 | `js/library.js` | De oefeningenbibliotheek en schema-sjablonen (uit Supabase, offline bewaard). |
 | `supabase/` | Uitleg over de database en de bron van de schema-sjablonen. |
+| `js/logic.js` | De rekenkern: progressie, gemiddeld gewicht, tempo, supersets. Alleen pure functies, zodat ze getest kunnen worden. |
+| `tests/` | Automatische tests (zie hieronder). |
 | `js/charts.js` | De grafieken, zelf getekend als SVG. Zo is er geen externe bibliotheek nodig. |
 | `manifest.webmanifest` | Extra bestand 1: naam, icoon en kleur van de app. Hierdoor biedt Chrome "App installeren" aan. |
 | `sw.js` | Extra bestand 2: de **service worker**. Bewaart alle bestanden in een cache, zodat de app zonder internet opent. |
@@ -54,6 +56,19 @@ Wat wordt gesynchroniseerd: trainingen, metingen, stappen en cardio, je schema e
 - **5 schema-sjablonen** staan in `program_templates`: Full body 3d, Upper/Lower 4d, PHUL 4d, PPL 3/6d en PPLUL 5d. De bron is `supabase/templates.json`.
 - De app bewaart een kopie van beide in de lokale database en vernieuwt die wekelijks. Daardoor werkt de bibliotheek ook offline, met uitzondering van de foto's.
 - Elke oefening in je schema kan een `ref` hebben: de id in de bibliotheek. Zo toont de knop **Uitleg** de juiste foto's.
+
+## Automatische tests
+
+Er zijn twee soorten tests:
+
+- **Unit tests** (`tests/unit.test.mjs`) controleren de rekenkern in `js/logic.js`. Bijvoorbeeld: "60 kg × 10 in alle sets bij een doel van 6-10 → voorstel 62,5 kg × 6". Je voert ze uit met `npm test`. Ze draaien in een fractie van een seconde.
+- **Browsertests** (`tests/e2e/`) openen de app in een nagebootste Android-gsm en klikken erdoor, zoals jij dat doet: een set afvinken, een superset, een training afronden, gewicht toevoegen. Ze gebruiken verzonnen testgegevens en een nagebootste Supabase (`tests/e2e/fake-supabase.js`), dus geen internet en geen echt account. Je voert ze uit met `npm run test:e2e`.
+
+Lokaal uitvoeren: installeer Node.js, doe één keer `npm install` en daarna `npm run test:all`.
+
+**Op GitHub** draaien beide soorten tests bij elke push en bij elke pull request (`.github/workflows/deploy.yml`). Slagen ze niet, dan wordt er **niets online gezet**: je app blijft op de laatste werkende versie, en je ziet een rood kruisje bij *Actions*.
+
+Een nieuwe functie? Schrijf er een test bij. Zo merk je meteen als een latere wijziging ze kapotmaakt.
 
 ## Online zetten met GitHub Pages
 

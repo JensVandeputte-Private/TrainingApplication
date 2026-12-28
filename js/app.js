@@ -19,27 +19,21 @@ import { DEFAULT_PLAN, DEFAULT_REFS } from './plan.js';
 import { lineChart, barChart } from './charts.js';
 import * as sync from './sync.js';
 import * as lib from './library.js';
+import { isoDate, parseDate, weekStart, slug, e1rm, topReps, isReady, progression, increment, movingAverage, weeklyRate, weeksToGoal, compareText, buildSteps } from './logic.js';
 
 /* ======================= 1. hulpfuncties ======================= */
 const $ = sel => document.querySelector(sel);
 // esc() maakt tekst veilig om in HTML te zetten (zodat bv. een "<" in een notitie geen code wordt).
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
-const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => isoDate(new Date());
-const parseDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDate = s => parseDate(s).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtNum = n => (Math.round(n * 10) / 10).toLocaleString('nl-BE');
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
-const topReps = r => { const m = String(r).match(/(\d+)(?:-(\d+))?/); return m ? Number(m[2] || m[1]) : 0; };
-const slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const restLabel = s => s >= 120 ? `${(s / 60).toLocaleString('nl-BE')} min` : `${s} s`;
-const weekStart = s => { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDate(d); };
 const lastWeeks = n => { const out = []; const w = parseDate(weekStart(today())); for (let i = 0; i < n; i++) { out.unshift(isoDate(w)); w.setDate(w.getDate() - 7); } return out; };
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDate(d); };
-// Geschatte max (1RM) met de formule van Epley: gewicht × (1 + reps / 30).
-const e1rm = (kg, reps) => (kg || 0) * (1 + (reps || 0) / 30);
 
 // Eigen ja/nee-venster.
 function ask(msg, yes = 'Ja') {
@@ -66,7 +60,7 @@ let plan, sessions = [], body = [], activity = [], goal = null;
 //   day: gekozen dag · draft: ingevulde sets · done: afgevinkte sets · extra: extra sets
 //   pos: welke oefening open staat · started: starttijd · note: algemene notitie · exNote: notitie per oefening · swap: vervangers
 let state = { day: null, draft: {}, done: {}, extra: {}, pos: {}, started: {}, note: {}, exNote: {}, swap: {} };
-let view = 'start', planDay = null, openSwap = false, listOpen = false, metric = 'e1rm', progTab = 'kracht';
+let view = 'start', planDay = null, openSwap = null, listOpen = false, metric = 'e1rm', progTab = 'kracht';
 
 async function loadAll() {
   plan = (await db.getKV('plan')) || structuredClone(DEFAULT_PLAN);
@@ -77,6 +71,9 @@ async function loadAll() {
   body = (await db.all('body')).sort((a, b) => a.date.localeCompare(b.date));
   activity = (await db.all('activity')).sort((a, b) => a.date.localeCompare(b.date));
   for (const d of plan.days) for (const x of d.x) if (!x.ref && DEFAULT_REFS[x.id]) x.ref = DEFAULT_REFS[x.id];
+  // Oudere schema's: twee opeenvolgende oefeningen met "Superset:" in de naam worden een echte superset.
+  for (const d of plan.days) d.x.forEach((x, i) => { const nx = d.x[i + 1];
+    if (!x.g && nx && !nx.g && /^superset/i.test(x.n) && /^superset/i.test(nx.n)) { x.g = nx.g = 'g-' + x.id; x.n = x.n.replace(/^superset:\s*/i, ''); nx.n = nx.n.replace(/^superset:\s*/i, ''); } });
   if (!dayById(state.day)) state.day = nextDayId();
   if (!dayById(planDay)) planDay = plan.days[0].id;
 }
@@ -123,7 +120,7 @@ function show(v) {
   for (const k of Object.keys(TITLES)) $('#v-' + k).hidden = k !== v;
   for (const b of document.querySelectorAll('#tabbar button')) b.setAttribute('aria-pressed', b.dataset.v === v);
   $('#title').textContent = v === 'train' ? dayById(state.day).name : TITLES[v];
-  $('#fab').hidden = v === 'train';
+  $('#fab').hidden = !['start', 'progress'].includes(v);
   render();
   window.scrollTo({ top: 0 });
 }
@@ -160,13 +157,11 @@ function renderStart() {
   $('#weekCount').textContent = `${count} van ${plan.days.length} trainingen`;
 
   // tegels: gewicht, stappen vandaag, cardio deze week
-  const w = body.filter(b => b.weight != null), lastW = w.at(-1);
-  const weekAgo = [...w].reverse().find(b => b.date <= daysAgo(7));
-  const diff = lastW && weekAgo ? lastW.weight - weekAgo.weight : null;
+  const wi = weightInfo();
   const steps = activity.find(a => a.id === 'steps-' + today())?.steps;
   const cardio = cardioMinutesInWeek(weekStart(today()));
   $('#tiles').innerHTML = `
-    <button class="tile" data-quick="weight"><small>Gewicht</small><b>${lastW ? fmtNum(lastW.weight) : '–'}</b>${diff != null ? `<em class="${diff < 0 ? 'good' : ''}">${diff > 0 ? '+' : ''}${fmtNum(diff)} kg / week</em>` : `<span class="add">+ invullen</span>`}</button>
+    <button class="tile" data-quick="weight"><small>Gewicht (gem.)</small><b>${wi.cur != null ? fmtNum(wi.cur) : '–'}</b>${wi.rate != null ? `<em class="${wi.rate < 0 ? 'good' : ''}">${wi.rate > 0 ? '+' : ''}${fmtNum(wi.rate)} kg/week</em>` : `<span class="add">+ ${wi.cur != null ? 'meting' : 'invullen'}</span>`}</button>
     <button class="tile" data-quick="steps"><small>Stappen vandaag</small><b>${steps ? (steps / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 }) + 'k' : '–'}</b>${steps ? `<em class="${steps >= 8000 ? 'good' : ''}">doel 8k</em>` : `<span class="add">+ invullen</span>`}</button>
     <button class="tile" data-quick="cardio"><small>Cardio week</small><b>${cardio}<span style="font-size:16px"> min</span></b><em class="${cardio >= 60 ? 'good' : ''}">doel 60 min</em></button>`;
 
@@ -174,9 +169,9 @@ function renderStart() {
   const ready = [];
   for (const day of plan.days) for (const x of day.x) {
     if (x.c) continue; const p = lastFor(x.id);
-    if (p && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r))) ready.push({ x, kg: Math.max(...p.e.map(v => v[0] || 0)) });
+    if (p && isReady(x, p.e)) ready.push({ x, kg: Math.max(...p.e.map(v => v[0] || 0)) });
   }
-  $('#readyUp').innerHTML = ready.length ? `<div class="card ready"><h2>Klaar om zwaarder te gaan</h2><ul>${ready.slice(0, 5).map(r => `<li>${esc(r.x.n)}<span>${r.kg ? `${fmtNum(r.kg)} → ${fmtNum(r.kg + (r.kg >= 20 ? 2.5 : 1))} kg` : 'meer reps'}</span></li>`).join('')}</ul></div>` : '';
+  $('#readyUp').innerHTML = ready.length ? `<div class="card ready"><h2>Klaar om zwaarder te gaan</h2><ul>${ready.slice(0, 5).map(r => `<li>${esc(r.x.n)}<span>${r.kg ? `${fmtNum(r.kg)} → ${fmtNum(r.kg + increment(r.kg))} kg` : 'meer reps'}</span></li>`).join('')}</ul></div>` : '';
 
   $('#recent').innerHTML = sessions.length ? `<h2 class="sec">Recent</h2>` + sessions.slice(0, 3).map(s => {
     const sets = Object.values(s.entries || {}).reduce((t, e) => t + e.length, 0);
@@ -196,33 +191,28 @@ function prevLine(x, key) {
   const noteHtml = n ? `<p class="prevnote"><b>Notitie:</b> ${esc(n.text)} <span>(${esc(fmtDate(n.s.date))})</span></p>` : '';
   const p = lastFor(key); if (!p) return noteHtml;
   const sets = p.e.filter(v => v[0] != null || v[1] != null).map(v => x.c ? `${v[1] ?? '?'} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · ');
-  const hit = !x.c && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r));
-  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + noteHtml + (hit ? '<span class="up">Alle sets op max: ga zwaarder</span>' : '');
+  const up = isReady(x, p.e) && progression(x, p.e, 0);
+  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + noteHtml
+    + (up ? `<span class="up">Zwaarder: vandaag ${fmtNum(up[0])} kg × ${up[1]} (+${fmtNum(increment(p.e[0][0] || 0))} kg)</span>` : '');
 }
 // Wat staat er (grijs) in een leeg vakje? De vorige set van vandaag, anders dezelfde set van vorige keer.
 function suggestion(x, key, i, k) {
   const cur = draftOf()[key] || [];
   for (let j = i - 1; j >= 0; j--) if (cur[j]?.[k] != null) return cur[j][k];
-  const p = lastFor(key);
-  return p?.e[i]?.[k] ?? p?.e.at(-1)?.[k] ?? null;
+  // Geen eerdere set vandaag: neem vorige keer, of zwaarder als je toen alle sets op max haalde.
+  const sug = progression(x, lastFor(key)?.e, i);
+  return sug ? sug[k] : null;
 }
-function renderTrain() {
-  const d = dayById(state.day);
-  $('#title').textContent = d.name;
-  if (!d.x.length) { $('#exNav').innerHTML = ''; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
-  const pos = Math.min(state.pos[d.id] || 0, d.x.length - 1);
-  // per oefening: hoeveel sets afgevinkt van hoeveel
-  const stat = x => { const n = setCount(x), k = (doneOf()[keyOf(x)] || []).filter(Boolean).length; return { n, k, full: k >= n, part: k > 0 && k < n }; };
-  const done = d.x.filter(x => stat(x).full).length;
-  $('#exNav').innerHTML = `
-    <div class="segbar" role="group" aria-label="Voortgang: ${done} van ${d.x.length} oefeningen klaar">${d.x.map((x, i) => { const st = stat(x);
-      return `<button data-go="${i}" class="${st.full ? 'full' : st.part ? 'part' : ''} ${i === pos ? 'cur' : ''}" aria-label="${i + 1}. ${esc(shownName(x))}"></button>`; }).join('')}</div>
-    <button class="exsel" id="exSel" aria-expanded="${listOpen}"><span><small>Oefening ${pos + 1} van ${d.x.length} · ${done} klaar</small>${esc(shownName(d.x[pos]))}</span><i>${listOpen ? '▴' : '▾'}</i></button>
-    ${listOpen ? `<div class="exlist">${d.x.map((x, i) => { const st = stat(x);
-      return `<button data-go="${i}" class="${i === pos ? 'cur' : ''}"><span class="n">${i + 1}</span><span class="nm">${esc(shownName(x))}<small>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</small></span>
-        <span class="st ${st.full ? 'full' : ''}">${st.full ? '✓' : `${st.k}/${st.n}`}</span></button>`; }).join('')}</div>` : ''}`;
+// Een "stap" is één oefening, of een superset (2+ oefeningen die je afwisselt).
+const stepsOf = d => buildSteps(d.x);
+const curStep = () => { const d = dayById(state.day), steps = stepsOf(d); return { d, steps, pos: Math.min(state.pos[d.id] || 0, steps.length - 1) }; };
+const stepName = (d, st) => st.map(i => shownName(d.x[i])).join(' + ');
+const statOf = x => { const n = setCount(x), k = (doneOf()[keyOf(x)] || []).filter(Boolean).length; return { n, k, full: k >= n, part: k > 0 && k < n }; };
+const stepStat = (d, st) => { const ss = st.map(i => statOf(d.x[i])); const n = ss.reduce((t, s) => t + s.n, 0), k = ss.reduce((t, s) => t + s.k, 0); return { n, k, full: ss.every(s => s.full), part: k > 0 && !ss.every(s => s.full) }; };
 
-  const x = d.x[pos], key = keyOf(x), sw = swapOf(x), vals = draftOf()[key] || [], dn = doneOf()[key] || [];
+// De kaart van één oefening (in een superset staan er meerdere onder elkaar).
+function exCard(x, label) {
+  const key = keyOf(x), sw = swapOf(x), vals = draftOf()[key] || [], dn = doneOf()[key] || [];
   const n = setCount(x), firstOpen = Array.from({ length: n }, (_, i) => i).find(i => !dn[i]);
   const step = (i, k, unit) => {
     const v = vals[i]?.[k], sug = suggestion(x, key, i, k);
@@ -233,31 +223,51 @@ function renderTrain() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="set ${dn[i] ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}">
       <span class="sn">${i + 1}</span>${x.c ? step(i, 1, 'min') : step(i, 0, 'kg') + step(i, 1, 'reps')}
       <button class="chk" data-chk="${i}" aria-label="Set ${i + 1} klaar">✓</button></div>`).join('');
-  const ref = refOf(x), last = pos === d.x.length - 1;
-  $('#exFocus').innerHTML = `<div class="focus ${x.c ? 'cardio' : ''}">
+  const ref = refOf(x), swapOpen = openSwap === x.id;
+  return `<div class="focus ${x.c ? 'cardio' : ''}" data-ex="${esc(x.id)}">
+      ${label ? `<div class="sslabel">${label}</div>` : ''}
       <h2>${esc(shownName(x))}</h2>
       ${sw ? `<div class="alt swapped">in plaats van ${esc(x.n)}</div>` : x.a ? `<div class="alt">${esc(x.a)}</div>` : ''}
       <div class="target"><span>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</span>${x.rest ? `<span>rust ${restLabel(x.rest)}</span>` : ''}</div>
       ${prevLine(x, key)}
-      <div class="tools">${ref ? `<button class="ghost" data-info="${esc(ref)}">Uitleg</button>` : ''}<button class="ghost" id="swapBtn" aria-expanded="${openSwap}">Wisselen</button></div>
-      ${openSwap ? `<div class="swp">${(x.alts || []).map(a => `<button class="chip${a === sw ? ' on' : ''}" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
-        <button class="chip" id="libSwap">Zoek in bibliotheek…</button>
+      <div class="tools">${ref ? `<button class="ghost" data-info="${esc(ref)}">Uitleg</button>` : ''}<button class="ghost" data-swapbtn aria-expanded="${swapOpen}">Wisselen</button></div>
+      ${swapOpen ? `<div class="swp">${(x.alts || []).map(a => `<button class="chip${a === sw ? ' on' : ''}" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
+        <button class="chip" data-libswap>Zoek in bibliotheek…</button>
         ${sw ? `<button class="chip" data-pick="">Terug naar ${esc(x.n)}</button>` : ''}</div>` : ''}
       ${x.c ? '<div class="sethead" style="grid-template-columns:26px 1fr 48px"><span></span><span>minuten</span><span></span></div>' : '<div class="sethead"><span></span><span>kg</span><span>reps</span><span></span></div>'}
       ${rows}
-      <button class="addset" id="addSet">+ Set toevoegen</button>
+      <button class="addset" data-addset>+ Set toevoegen</button>
       <label class="exnote">Notitie bij deze oefening
-        <input id="exNote" class="field" maxlength="300" placeholder="bv. stoel op stand 4, linkerschouder voelde stijf" value="${esc(state.exNote[state.day]?.[key] || '')}"></label>
+        <input data-exnote class="field" maxlength="300" placeholder="bv. stoel op stand 4, linkerschouder voelde stijf" value="${esc(state.exNote[state.day]?.[key] || '')}"></label>
       ${x.t ? `<details class="tip"><summary>Tip</summary>${esc(x.t)}</details>` : ''}
-    </div>
-    <div class="navbtns">
+    </div>`;
+}
+
+function renderTrain() {
+  const { d, steps, pos } = curStep();
+  $('#title').textContent = d.name;
+  if (!d.x.length) { $('#exNav').innerHTML = ''; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
+  const done = steps.filter(st => stepStat(d, st).full).length;
+  $('#exNav').innerHTML = `
+    <div class="segbar" role="group" aria-label="Voortgang: ${done} van ${steps.length} klaar">${steps.map((st, i) => { const s = stepStat(d, st);
+      return `<button data-go="${i}" class="${s.full ? 'full' : s.part ? 'part' : ''} ${i === pos ? 'cur' : ''}" aria-label="${i + 1}. ${esc(stepName(d, st))}"></button>`; }).join('')}</div>
+    <button class="exsel" id="exSel" aria-expanded="${listOpen}"><span><small>${steps[pos].length > 1 ? 'Superset' : 'Oefening'} ${pos + 1} van ${steps.length} · ${done} klaar</small>${esc(stepName(d, steps[pos]))}</span><i>${listOpen ? '▴' : '▾'}</i></button>
+    ${listOpen ? `<div class="exlist">${steps.map((st, i) => { const s = stepStat(d, st), x = d.x[st[0]];
+      return `<button data-go="${i}" class="${i === pos ? 'cur' : ''}"><span class="n">${i + 1}</span><span class="nm">${esc(stepName(d, st))}<small>${st.length > 1 ? `Superset · ${x.s} rondes` : x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</small></span>
+        <span class="st ${s.full ? 'full' : ''}">${s.full ? '✓' : `${s.k}/${s.n}`}</span></button>`; }).join('')}</div>` : ''}`;
+
+  const st = steps[pos], group = st.length > 1, last = pos === steps.length - 1;
+  $('#exFocus').innerHTML = (group ? `<p class="sshint">Superset: wissel af tussen deze ${st.length} oefeningen. De rusttimer start pas na de laatste.</p>` : '')
+    + st.map((i, j) => exCard(d.x[i], group ? `Superset · ${j + 1} van ${st.length}` : '')).join('')
+    + `<div class="navbtns">
       <button class="ghost" id="prevEx" ${pos === 0 ? 'disabled' : ''}>← Vorige</button>
       ${last ? '<button class="finish" id="finishBtn">Training afronden</button>' : '<button class="nextbtn" id="nextEx">Volgende →</button>'}
     </div>
     ${!last ? '<button class="ghost wide" id="finishBtn2">Training nu afronden</button>' : ''}`;
 }
-function goEx(i) { const d = dayById(state.day); state.pos[d.id] = Math.max(0, Math.min(i, d.x.length - 1)); openSwap = false; listOpen = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
-const curEx = () => { const d = dayById(state.day); return d.x[Math.min(state.pos[d.id] || 0, d.x.length - 1)]; };
+function goEx(i) { const { d, steps } = curStep(); state.pos[d.id] = Math.max(0, Math.min(i, steps.length - 1)); openSwap = null; listOpen = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
+// Op welke oefening werd getikt? Elke kaart draagt de id van haar oefening.
+const exOf = el => { const c = el.closest('[data-ex]'); return c ? exById(c.dataset.ex) : null; };
 function setVal(key, i, k, v) {
   const arr = draftOf()[key] ??= [];
   for (let j = 0; j <= i; j++) arr[j] ??= [null, null];
@@ -265,31 +275,31 @@ function setVal(key, i, k, v) {
 }
 
 $('#v-train').addEventListener('input', e => {
-  const t = e.target;
-  if (t.id === 'exNote') { (state.exNote[state.day] ??= {})[keyOf(curEx())] = t.value; saveState(); return; }
+  const t = e.target, x = exOf(t); if (!x) return;
+  if (t.matches('[data-exnote]')) { (state.exNote[state.day] ??= {})[keyOf(x)] = t.value; saveState(); return; }
   if (t.dataset.i == null) return;
-  setVal(keyOf(curEx()), +t.dataset.i, +t.dataset.k, t.value === '' ? null : num(t.value));
+  setVal(keyOf(x), +t.dataset.i, +t.dataset.k, t.value === '' ? null : num(t.value));
   saveState();
 });
 $('#v-train').addEventListener('click', e => {
-  const x = curEx();
   if (e.target.closest('#exSel')) { listOpen = !listOpen; renderTrain(); return; }
   const go = e.target.closest('[data-go]'); if (go) { goEx(+go.dataset.go); return; }
-  if (e.target.closest('#prevEx')) { goEx((state.pos[state.day] || 0) - 1); return; }
-  if (e.target.closest('#nextEx')) { goEx((state.pos[state.day] || 0) + 1); return; }
+  if (e.target.closest('#prevEx')) { goEx(curStep().pos - 1); return; }
+  if (e.target.closest('#nextEx')) { goEx(curStep().pos + 1); return; }
   if (e.target.closest('#finishBtn, #finishBtn2')) { finishSheet(); return; }
-  const key = keyOf(x);
+  const x = exOf(e.target); if (!x) return;
+  const key = keyOf(x), card = e.target.closest('[data-ex]');
   // +/− knoppen: starten bij de grijze suggestie als het vakje leeg is
   const st = e.target.closest('[data-st]');
   if (st) {
     const i = +st.dataset.i, k = +st.dataset.k, cur = draftOf()[key]?.[i]?.[k] ?? suggestion(x, key, i, k) ?? 0;
-    const stepSize = k === 0 ? (cur >= 20 ? 2.5 : 1) : 1;
+    const stepSize = k === 0 ? increment(cur) : 1;
     setVal(key, i, k, Math.max(0, Math.round((cur + stepSize * +st.dataset.st) * 10) / 10));
     saveState();
-    const inp = document.querySelector(`#exFocus input[data-i="${i}"][data-k="${k}"]`); if (inp) inp.value = draftOf()[key][i][k];
+    const inp = card.querySelector(`input[data-i="${i}"][data-k="${k}"]`); if (inp) inp.value = draftOf()[key][i][k];
     return;
   }
-  // vinkje: lege vakjes krijgen de suggestie, de rusttimer start vanzelf
+  // vinkje: lege vakjes krijgen de suggestie; de rusttimer start vanzelf (bij een superset pas na de laatste oefening)
   const ck = e.target.closest('[data-chk]');
   if (ck) {
     const i = +ck.dataset.chk, dn = doneOf()[key] ??= [];
@@ -299,15 +309,23 @@ $('#v-train').addEventListener('click', e => {
     if (!v || v[1] == null || (!x.c && v[0] == null)) { flash('Vul eerst kilo en herhalingen in.'); return; }
     dn[i] = true; state.started[state.day] ??= Date.now();
     saveState(); renderTrain();
-    if (x.rest && !isFull(x)) startTimer(x.rest, shownName(x));
-    else if (isFull(x)) { if (x.rest) startTimer(x.rest, shownName(x)); flash('Oefening klaar. Tik op Volgende.'); }
+    const { d, steps, pos } = curStep(), group = steps[pos], at = group.indexOf(d.x.indexOf(x));
+    if (group.length > 1 && at < group.length - 1) {
+      const nx = d.x[group[at + 1]];
+      flash(`Nu: ${shownName(nx)}`);
+      document.querySelector(`#exFocus [data-ex="${CSS.escape(nx.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (x.rest) startTimer(x.rest, group.length > 1 ? 'superset' : shownName(x));
+    if (group.every(j => isFull(d.x[j]))) flash(`${group.length > 1 ? 'Superset' : 'Oefening'} klaar. Tik op Volgende.`);
+    else if (group.length > 1) document.querySelector(`#exFocus [data-ex="${CSS.escape(d.x[group[0]].id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
-  if (e.target.closest('#addSet')) { const ex = state.extra[state.day] ??= {}; ex[key] = (ex[key] || 0) + 1; saveState(); renderTrain(); return; }
-  if (e.target.closest('#swapBtn')) { openSwap = !openSwap; renderTrain(); return; }
+  if (e.target.closest('[data-addset]')) { const ex = state.extra[state.day] ??= {}; ex[key] = (ex[key] || 0) + 1; saveState(); renderTrain(); return; }
+  if (e.target.closest('[data-swapbtn]')) { openSwap = openSwap === x.id ? null : x.id; renderTrain(); return; }
   const pk = e.target.closest('[data-pick]'); if (pk) { pickSwap(x.id, pk.dataset.pick); return; }
   const inf = e.target.closest('[data-info]'); if (inf) { lib.open({ mode: 'browse', detail: inf.dataset.info, title: 'Uitleg' }); return; }
-  if (e.target.closest('#libSwap')) {
+  if (e.target.closest('[data-libswap]')) {
     const base = x.ref && lib.exercise(x.ref);
     lib.open({ mode: 'swap', title: `Vervanger voor ${x.n}`, muscle: base?.primary_muscles[0] || '', similarTo: base?.id, onPick: ex => pickSwap(x.id, ex.name) });
   }
@@ -315,7 +333,7 @@ $('#v-train').addEventListener('click', e => {
 function pickSwap(id, name) {
   const m = state.swap[state.day] ??= {};
   if (name && slug(name)) m[id] = name; else delete m[id];
-  openSwap = false; saveState(); renderTrain();
+  openSwap = null; saveState(); renderTrain();
 }
 
 // Afronden: samenvatting met records, dan opslaan.
@@ -362,7 +380,7 @@ async function saveSession(mins, stats) {
     await db.put('sessions', rec);
     sessions.unshift(rec);
     for (const k of ['draft', 'done', 'extra', 'pos', 'started', 'note', 'exNote']) delete state[k][d.id];
-    state.day = nextDayId(); openSwap = false;
+    state.day = nextDayId(); openSwap = null;
     await db.setKV('state', state);
     closeSheet(); show('start');
     flash(`Volgende keer: ${dayById(state.day).name}.`);
@@ -371,15 +389,6 @@ async function saveSession(mins, stats) {
   } catch { flash('Opslaan lukte niet. Je invoer staat er nog.'); }
 }
 
-// Een tastbare vergelijking voor het totaal getilde gewicht.
-const COMPARE = [[60, 'een wasmachine', 'wasmachines'], [250, 'een piano', "piano's"], [500, 'een paard', 'paarden'],
-  [1200, 'een auto', "auto's"], [1500, 'een nijlpaard', 'nijlpaarden'], [5000, 'een olifant', 'olifanten']];
-function compareText(kg) {
-  const fit = [...COMPARE].reverse().find(([w]) => kg >= w * 0.9);
-  if (!fit) return '';
-  const n = Math.round((kg / fit[0]) * 10) / 10;
-  return n < 1.15 ? `Ongeveer evenveel als ${fit[1]}.` : `Zoveel als ${n.toLocaleString('nl-BE')} ${fit[2]}.`;
-}
 function showDone(stats) {
   const { d, vol, sets, mins, prs, prevVol, weekCount } = stats;
   const diff = prevVol ? Math.round(((vol - prevVol) / prevVol) * 100) : null;
@@ -463,14 +472,26 @@ function renderStrength() {
 $('#exPick').addEventListener('change', renderStrength);
 $('#metric').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { metric = b.dataset.m; renderStrength(); } });
 
+// Gewicht: lopend gemiddelde over 7 dagen (dagelijkse schommelingen vallen weg) en je tempo per week.
+function weightInfo() {
+  const raw = body.filter(b => b.weight != null).map(b => ({ x: b.date, y: b.weight }));
+  const avg = movingAverage(raw), rate = weeklyRate(avg), cur = avg.at(-1)?.y ?? null;
+  const weeks = weeksToGoal(cur, goal, rate);
+  let eta = null;
+  if (weeks) { const d = new Date(); d.setDate(d.getDate() + weeks * 7); eta = d.toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' }); }
+  return { raw, avg, rate, cur, weeks, eta };
+}
 function renderBody() {
-  const w = body.filter(b => b.weight != null).map(b => ({ x: b.date, y: b.weight }));
-  lineChart($('#wChart'), w, { unit: 'kg', goal });
+  const { raw, avg, rate, cur, eta } = weightInfo();
+  lineChart($('#wChart'), raw, { unit: 'kg', goal, avg: raw.length > 1 ? avg : null });
   const st = [];
-  if (w.length) st.push(['Nu', `${fmtNum(w.at(-1).y)} kg`]);
-  if (w.length > 1) st.push(['Sinds start', `${w.at(-1).y - w[0].y > 0 ? '+' : ''}${fmtNum(w.at(-1).y - w[0].y)} kg`]);
-  if (w.length && goal != null) st.push(['Nog te gaan', `${fmtNum(Math.max(0, w.at(-1).y - goal))} kg`]);
-  $('#wStats').innerHTML = st.map(([l, v]) => `<div>${l}<b>${esc(v)}</b></div>`).join('');
+  if (cur != null) st.push(['Gemiddeld (7 d)', `${fmtNum(cur)} kg`]);
+  if (rate != null) st.push(['Tempo', `${rate > 0 ? '+' : ''}${fmtNum(rate)} kg/week`]);
+  if (raw.length > 1) st.push(['Sinds start', `${avg.at(-1).y - raw[0].y > 0 ? '+' : ''}${fmtNum(avg.at(-1).y - raw[0].y)} kg`]);
+  if (cur != null && goal != null) st.push(['Nog te gaan', `${fmtNum(Math.max(0, cur - goal))} kg`]);
+  if (eta) st.push(['Doel bereikt', `± ${eta}`]);
+  $('#wStats').innerHTML = st.map(([l, v]) => `<div>${l}<b>${esc(v)}</b></div>`).join('')
+    + (raw.length > 1 ? '<p class="hint" style="width:100%;margin:0">De lijn is het gemiddelde van 7 dagen, de bolletjes zijn je metingen. Weeg je liefst elke ochtend, na het toilet.</p>' : '');
   lineChart($('#waistChart'), body.filter(b => b.waist != null).map(b => ({ x: b.date, y: b.waist })), { unit: 'cm' });
   $('#bodyList').innerHTML = [...body].reverse().map(b => `<div class="item itemrow"><div><b>${esc(fmtDate(b.date))}</b>
     <div class="k">${[b.weight != null && `${fmtNum(b.weight)} kg`, b.waist != null && `taille ${fmtNum(b.waist)} cm`, b.chest != null && `borst ${fmtNum(b.chest)} cm`, b.arm != null && `arm ${fmtNum(b.arm)} cm`].filter(Boolean).map(esc).join(' · ')}</div></div>
@@ -511,8 +532,9 @@ function renderPlan() {
   $('#dayEdit').innerHTML = `<label>Naam<input class="field" data-day="name" value="${esc(d.name)}"></label>
     <label>Focus<input class="field" data-day="focus" value="${esc(d.focus || '')}" placeholder="bv. Borst & rug"></label>
     <button class="mini danger" id="delDay" style="min-height:46px">Verwijder dag</button>`;
-  $('#planList').innerHTML = d.x.map((x, i) => `<button class="prow" data-edit="${i}">
-      <span class="pn">${i + 1}</span><span><b>${esc(x.n)}</b><small>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}${x.rest ? ` · rust ${restLabel(x.rest)}` : ''}</small></span><span class="chev">›</span></button>`).join('')
+  $('#planList').innerHTML = d.x.map((x, i) => { const inG = x.g && (d.x[i - 1]?.g === x.g || d.x[i + 1]?.g === x.g);
+    return `<button class="prow ${inG ? 'ss' : ''} ${inG && d.x[i + 1]?.g === x.g ? 'ssfirst' : ''}" data-edit="${i}">
+      <span class="pn">${i + 1}</span><span><b>${esc(x.n)}</b><small>${inG ? 'Superset · ' : ''}${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}${x.rest ? ` · rust ${restLabel(x.rest)}` : ''}</small></span><span class="chev">›</span></button>`; }).join('')
     || '<p class="empty">Nog geen oefeningen op deze dag.</p>';
   renderAccount();
   db.getKV('lastBackup').then(t => {
@@ -752,6 +774,7 @@ function editSheet(i) {
     <label style="margin-top:10px">Tip<input class="field" id="eT" value="${esc(x.t || '')}"></label>
     <label style="margin-top:10px">Vervangers (scheiden met komma)<input class="field" id="eAlts" value="${esc((x.alts || []).join(', '))}"></label>
     <label class="check"><input type="checkbox" id="eC" ${x.c ? 'checked' : ''}> Cardio (minuten i.p.v. kg en reps)</label>
+    ${i < list.length - 1 ? `<label class="check"><input type="checkbox" id="eG" ${x.g && list[i + 1].g === x.g ? 'checked' : ''}> Superset met de volgende oefening (${esc(list[i + 1].n)})</label>` : ''}
     <button class="ghost wide" id="eRef">${x.ref ? 'Andere oefening uit de bibliotheek kiezen' : 'Koppel aan de bibliotheek (foto\'s en uitleg)'}</button>
     <div class="row"><button class="ghost" id="eUp" ${i === 0 ? 'disabled' : ''}>↑ Omhoog</button><button class="ghost" id="eDown" ${i === list.length - 1 ? 'disabled' : ''}>↓ Omlaag</button><button class="ghost danger" id="eDel">Verwijderen</button></div>
     <button class="primary" id="eSave">Klaar</button>`);
@@ -760,6 +783,11 @@ function editSheet(i) {
     x.r = $('#eR').value.trim() || x.r; x.rest = Math.max(0, Math.round(num($('#eRest').value) || 0));
     x.a = $('#eA').value.trim(); x.t = $('#eT').value.trim(); x.c = $('#eC').checked;
     x.alts = $('#eAlts').value.split(',').map(s => s.trim()).filter(Boolean);
+    const g = $('#eG'), nx = list[i + 1];
+    if (g && nx) {
+      if (g.checked) { const id = x.g || nx.g || newId('g'); x.g = nx.g = id; }
+      else if (x.g && nx.g === x.g) { if (list[i + 2]?.g === nx.g) x.g = undefined; else nx.g = undefined; if (list[i - 1]?.g !== x.g) x.g = undefined; }
+    }
     savePlan();
   };
   $('#eSave').onclick = () => { apply(); closeSheet(); renderPlan(); };

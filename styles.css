@@ -158,6 +158,7 @@ details.tip summary { cursor: pointer; min-height: 28px; }
 .chart .lbl { fill: var(--mute); font-size: 11px; }
 .chart .line { fill: none; stroke: var(--acc); stroke-width: 2.5; stroke-linejoin: round; }
 .chart .dot { fill: var(--acc); }
+.chart .rawdot { fill: var(--mute); opacity: .55; }
 .chart .val { fill: var(--ink); font-size: 13px; font-weight: 600; }
 .chart .goal { stroke: var(--ok); stroke-dasharray: 5 4; stroke-width: 1.5; }
 .chart .goal-l { fill: var(--ok); }
@@ -285,3 +286,11 @@ dialog .row button { margin-top: 0; }
 .dcomp.up { color: var(--ok); }
 .dprs { text-align: left; background: var(--s1); border-radius: 16px; padding: 12px 14px; margin-top: 16px; }
 .donein .primary { margin-top: 24px; }
+
+/* supersets */
+.sshint { font-size: 13px; color: var(--mute); margin: 10px 2px 0; }
+.sslabel { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accInk); background: var(--accBg); padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.focus + .focus { margin-top: 10px; }
+.prow.ss { border-left: 3px solid var(--acc); }
+.prow.ssfirst { margin-bottom: 2px; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.prow.ssfirst + .prow.ss { margin-top: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; }

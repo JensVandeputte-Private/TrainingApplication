@@ -86,13 +86,15 @@ export function suggestAlternatives(e, n = 4) {
 // Een sjabloon omzetten naar een schema voor de app.
 export function templateToPlan(t, newId) {
   return {
-    days: t.days.map(d => ({
-      id: newId('d'), name: d.name, focus: d.focus || '',
-      x: d.x.map(x => {
+    days: t.days.map(d => {
+      const xs = d.x.map(x => {
         const e = exercise(x.ref);
         return { id: newId('x'), ref: x.ref, n: e?.name || x.ref, s: x.s, r: x.r, rest: x.rest, t: x.t || '', c: !!x.c, alts: x.alts || suggestAlternatives(e) };
-      }),
-    })),
+      });
+      // "Superset met …" in de tip: koppel aan de volgende oefening
+      xs.forEach((x, i) => { if (/^superset/i.test(x.t) && xs[i + 1]) { const g = x.g || newId('g'); x.g = xs[i + 1].g = g; } });
+      return { id: newId('d'), name: d.name, focus: d.focus || '', x: xs };
+    }),
   };
 }
 

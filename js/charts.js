@@ -21,12 +21,14 @@ function scale(values, pad = 0.08) {
 }
 
 // points: [{x: 'YYYY-MM-DD', y: getal}], gesorteerd op datum
-// opts: { unit, goal, color }
+// opts: { unit, goal, avg }  — avg: een tweede reeks (bv. 7-dagengemiddelde) die als lijn getekend wordt;
+//                                de losse metingen worden dan kleine bolletjes.
 export function lineChart(host, points, opts = {}) {
   host.innerHTML = '';
   if (points.length === 0) { host.innerHTML = '<p class="empty">Nog geen gegevens.</p>'; return; }
   const W = host.clientWidth || 320, H = 200, L = 40, R = 12, T = 14, B = 26;
   const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const line = opts.avg || points;
   const ys = points.map(p => p.y).concat(opts.goal != null ? [opts.goal] : []);
   const [lo, hi] = scale(ys);
   const days = points.map(p => Date.parse(p.x));
@@ -46,14 +48,15 @@ export function lineChart(host, points, opts = {}) {
     svg.append(el('text', { x: W - R, y: y - 5, 'text-anchor': 'end', class: 'lbl goal-l' }, `doel ${fmt(opts.goal)}`));
   }
   // de lijn zelf
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.x)).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+  const d = line.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.x)).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+  if (opts.avg) for (const p of points) svg.append(el('circle', { cx: X(Date.parse(p.x)), cy: Y(p.y), r: 3, class: 'rawdot' }));
   svg.append(el('path', { d, class: 'line' }));
-  for (const p of points) svg.append(el('circle', { cx: X(Date.parse(p.x)), cy: Y(p.y), r: 3.5, class: 'dot' }));
+  if (!opts.avg) for (const p of points) svg.append(el('circle', { cx: X(Date.parse(p.x)), cy: Y(p.y), r: 3.5, class: 'dot' }));
   // eerste en laatste datum onderaan
   svg.append(el('text', { x: L, y: H - 6, class: 'lbl' }, shortDate(points[0].x)));
   if (points.length > 1) svg.append(el('text', { x: W - R, y: H - 6, 'text-anchor': 'end', class: 'lbl' }, shortDate(points.at(-1).x)));
   // laatste waarde groot erbij
-  const last = points.at(-1);
+  const last = line.at(-1);
   svg.append(el('text', { x: Math.min(X(Date.parse(last.x)), W - R - 4), y: Y(last.y) - 9, 'text-anchor': 'end', class: 'val' }, `${fmt(last.y)}${opts.unit ? ' ' + opts.unit : ''}`));
   host.append(svg);
 }

@@ -115,6 +115,7 @@ function nlError(error) {
   const code = error.code || '', msg = error.message || '';
   if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) return 'Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail van Supabase (kijk ook bij spam) en log daarna in.';
   if (code === 'invalid_credentials' || /Invalid login credentials/i.test(msg)) return 'E-mail of wachtwoord klopt niet.';
+  if (/rate limit exceeded/i.test(msg)) return 'Supabase verstuurt maar enkele mails per uur en die limiet is bereikt. Log in met je wachtwoord, of probeer het over een uur opnieuw.';
   if (code === 'over_email_send_rate_limit' || error.status === 429) return 'Even geduld: er is net al een mail verstuurd. Probeer het binnen een minuut opnieuw, of kijk eerst in je mailbox.';
   if (code === 'user_already_exists' || /already registered/i.test(msg)) return 'Er bestaat al een account met dit e-mailadres. Tik op Inloggen.';
   if (code === 'weak_password' || /password/i.test(msg)) return 'Kies een sterker wachtwoord (minstens 6 tekens).';
@@ -140,6 +141,19 @@ export async function sendLoginEmail(email) {
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
   if (error) throw new Error(nlError(error));
 }
+// Inloggen met e-mail en wachtwoord (geen mail nodig).
+export async function loginWithPassword(email, password) {
+  const sb = getClient(); if (!sb) throw new Error('Synchronisatie is niet beschikbaar.');
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(nlError(error));
+  await afterLogin(data.user);
+}
+// Wachtwoord instellen of wijzigen terwijl je ingelogd bent (ook geen mail nodig).
+export async function setPassword(password) {
+  const { error } = await getClient().auth.updateUser({ password });
+  if (error) throw new Error(/different from the old/i.test(error.message) ? 'Dit is al je wachtwoord.' : nlError(error));
+}
+
 export async function logout() {
   await getClient()?.auth.signOut();
   user = null;

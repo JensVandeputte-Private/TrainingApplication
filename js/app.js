@@ -527,10 +527,34 @@ async function sendLink(email) {
   try { await sync.sendLoginEmail(email); setPending(email); accMsg(''); startCooldown(); renderAccount(); }
   catch (err) { accMsg(err.message, true); }
 }
+// Twee manieren om in te loggen: met een link per mail (standaard) of met een wachtwoord.
+let usePassword = false;
+$('#pwToggle').addEventListener('click', () => {
+  usePassword = !usePassword;
+  $('#pwWrap').hidden = !usePassword; $('#accPass').required = usePassword;
+  $('#sendBtn').textContent = usePassword ? 'Inloggen' : 'Stuur inloglink';
+  $('#pwToggle').textContent = usePassword ? 'Liever een inloglink per mail' : 'Inloggen met wachtwoord';
+  accMsg(''); if (usePassword) $('#accPass').focus();
+});
 $('#loginForm').addEventListener('submit', e => {
   e.preventDefault();
   const email = $('#accEmail').value.trim();
-  if (email) busy($('#sendBtn'), () => sendLink(email));
+  if (!email) return;
+  if (!usePassword) { busy($('#sendBtn'), () => sendLink(email)); return; }
+  busy($('#sendBtn'), async () => {
+    accMsg('Inloggen…');
+    try { await sync.loginWithPassword(email, $('#accPass').value); $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
+    catch (err) { accMsg(err.message, true); }
+  });
+});
+$('#pwForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const pw = $('#newPass').value;
+  if (pw.length < 6) { accMsg('Kies een wachtwoord van minstens 6 tekens.', true); return; }
+  busy($('#pwSave'), async () => {
+    try { await sync.setPassword(pw); $('#newPass').value = ''; accMsg('Wachtwoord bewaard. Op een ander toestel kies je "Inloggen met wachtwoord".'); }
+    catch (err) { accMsg(err.message, true); }
+  });
 });
 $('#codeForm').addEventListener('submit', e => e.preventDefault());
 $('#resendBtn').addEventListener('click', () => busy($('#resendBtn'), () => sendLink(pendingEmail())));

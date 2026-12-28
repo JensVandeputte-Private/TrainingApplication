@@ -107,7 +107,9 @@
       <form id="loginForm">
         <p class="hint">Geen wachtwoord nodig: je krijgt een mail met een inloglink.</p>
         <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" inputmode="email" required></label>
+        <label style="margin-top:8px" id="pwWrap" hidden>Wachtwoord<input type="password" id="accPass" class="field" autocomplete="current-password"></label>
         <button class="primary" id="sendBtn">Stuur inloglink</button>
+        <button type="button" class="ghost wide" id="pwToggle">Inloggen met wachtwoord</button>
       </form>
       <!-- Stap 2: link in de mail aantikken, of de code invullen -->
       <form id="codeForm" hidden>
@@ -118,12 +120,22 @@
         <p id="accWho" style="margin:8px 0 0"></p>
         <p class="hint" id="accSync"></p>
         <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
+        <form id="pwForm" style="margin-top:14px">
+          <label>Wachtwoord instellen <span class="hint">(om op een ander toestel zonder mail in te loggen)</span>
+            <input type="password" id="newPass" class="field" autocomplete="new-password" minlength="6" placeholder="minstens 6 tekens"></label>
+          <button class="ghost wide" id="pwSave">Wachtwoord bewaren</button>
+        </form>
       </div>
       <p class="accmsg" id="accMsg" role="status" aria-live="polite" hidden></p>
       <div id="accIn" hidden>
         <p id="accWho" style="margin:8px 0 0"></p>
         <p class="hint" id="accSync"></p>
         <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
+        <form id="pwForm" style="margin-top:14px">
+          <label>Wachtwoord instellen <span class="hint">(om op een ander toestel zonder mail in te loggen)</span>
+            <input type="password" id="newPass" class="field" autocomplete="new-password" minlength="6" placeholder="minstens 6 tekens"></label>
+          <button class="ghost wide" id="pwSave">Wachtwoord bewaren</button>
+        </form>
       </div>
     </div>
     <!-- Kant-en-klare schema's en de oefeningenbibliotheek -->

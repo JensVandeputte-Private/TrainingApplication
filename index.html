@@ -4,122 +4,115 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trainingslog</title>
-<meta name="description" content="Trainingslog voor een upper/lower schema: sets loggen, voortgang, lichaamsgewicht en cardio.">
-<meta name="theme-color" content="#1d3fd8">
+<meta name="description" content="Trainingslog voor je schema: sets loggen, voortgang, lichaamsgewicht en cardio.">
+<meta name="theme-color" content="#0d0f13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- De bovenbalk: titel + korte status -->
+<!-- Bovenbalk: titel, status en accountknop -->
 <header class="top">
-  <div class="toprow"><h1 id="title">Training</h1><button class="accchip" id="accChip" hidden>Inloggen</button></div>
+  <div class="toprow">
+    <h1 id="title">Vandaag</h1>
+    <span class="envpill" id="envPill" hidden>STAGING</span>
+    <button class="accchip" id="accChip">Inloggen</button>
+  </div>
   <p id="status"></p>
 </header>
 
 <main>
-  <!-- 1. TRAINING: dag kiezen en sets invullen -->
-  <section id="v-train" class="view">
+  <!-- 1. START: wat staat er vandaag op het programma -->
+  <section id="v-start" class="view">
+    <div id="startNext"></div>
+    <div class="card">
+      <div class="cardhead"><h2>Deze week</h2><span class="hint" id="weekCount"></span></div>
+      <div class="week" id="weekStrip"></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div id="readyUp"></div>
+    <div id="recent"></div>
+  </section>
+
+  <!-- 2. TRAINING: één oefening tegelijk -->
+  <section id="v-train" class="view" hidden>
     <div class="chips" id="dayTabs"></div>
-    <div id="exList"></div>
-    <label class="lbl" for="note">Notitie bij deze training</label>
-    <input id="note" class="field" placeholder="Bv. leg press was bezet">
-    <button class="primary" id="saveBtn">Training opslaan</button>
+    <div class="exnav" id="exNav"></div>
+    <div id="exFocus"></div>
   </section>
 
-  <!-- 2. VOORTGANG: grafiek per oefening + geschiedenis -->
+  <!-- 3. VOORTGANG: kracht, lichaam, cardio -->
   <section id="v-progress" class="view" hidden>
-    <div class="card">
-      <label class="lbl" for="exPick">Oefening</label>
-      <select id="exPick" class="field"></select>
-      <div class="seg" id="metric">
-        <button data-m="e1rm" aria-pressed="true">Geschatte max</button>
-        <button data-m="top" aria-pressed="false">Zwaarste set</button>
-        <button data-m="vol" aria-pressed="false">Volume</button>
-      </div>
-      <div class="chart" id="exChart"></div>
-      <p class="hint" id="exHint"></p>
+    <div class="seg big" id="progSeg">
+      <button data-p="kracht" aria-pressed="true">Kracht</button>
+      <button data-p="lichaam" aria-pressed="false">Lichaam</button>
+      <button data-p="cardio" aria-pressed="false">Cardio</button>
     </div>
-    <div class="card">
-      <h2>Trainingen per week</h2>
-      <div class="chart" id="weekChart"></div>
+
+    <div id="p-kracht">
+      <div class="card">
+        <select id="exPick" class="field" aria-label="Oefening"></select>
+        <div class="seg" id="metric">
+          <button data-m="e1rm" aria-pressed="true">Geschatte max</button>
+          <button data-m="top" aria-pressed="false">Zwaarste set</button>
+          <button data-m="vol" aria-pressed="false">Volume</button>
+        </div>
+        <div class="chart" id="exChart"></div>
+        <p class="hint" id="exHint"></p>
+      </div>
+      <div class="card"><h2>Trainingen per week</h2><div class="chart" id="weekChart"></div></div>
+      <h2 class="sec">Geschiedenis</h2>
+      <div id="histList"></div>
     </div>
-    <h2 class="sec">Geschiedenis</h2>
-    <div id="histList"></div>
+
+    <div id="p-lichaam" hidden>
+      <div class="card"><div class="cardhead"><h2>Gewicht</h2><button class="mini" data-quick="weight">+ Meting</button></div><div class="stats" id="wStats"></div><div class="chart" id="wChart"></div></div>
+      <div class="card"><h2>Taille</h2><div class="chart" id="waistChart"></div></div>
+      <h2 class="sec">Metingen</h2>
+      <div id="bodyList"></div>
+    </div>
+
+    <div id="p-cardio" hidden>
+      <div class="card"><div class="cardhead"><h2>Stappen, 14 dagen</h2><button class="mini" data-quick="steps">+ Stappen</button></div><div class="chart" id="stepChart"></div></div>
+      <div class="card"><div class="cardhead"><h2>Cardio per week</h2><button class="mini" data-quick="cardio">+ Cardio</button></div><p class="hint">In minuten, inclusief de finishers uit je trainingen.</p><div class="chart" id="cardioChart"></div></div>
+      <h2 class="sec">Activiteiten</h2>
+      <div id="actList"></div>
+    </div>
   </section>
 
-  <!-- 3. LICHAAM: gewicht en metingen -->
-  <section id="v-body" class="view" hidden>
-    <form class="card" id="bodyForm">
-      <h2>Meting toevoegen</h2>
-      <div class="grid2">
-        <label>Datum<input type="date" id="bDate" class="field" required></label>
-        <label>Gewicht (kg)<input id="bWeight" inputmode="decimal" class="field"></label>
-        <label>Taille (cm)<input id="bWaist" inputmode="decimal" class="field"></label>
-        <label>Borst (cm)<input id="bChest" inputmode="decimal" class="field"></label>
-        <label>Arm (cm)<input id="bArm" inputmode="decimal" class="field"></label>
-        <label>Doelgewicht (kg)<input id="bGoal" inputmode="decimal" class="field"></label>
-      </div>
-      <button class="primary">Opslaan</button>
-    </form>
-    <div class="card"><h2>Gewicht</h2><div class="stats" id="wStats"></div><div class="chart" id="wChart"></div></div>
-    <div class="card"><h2>Taille</h2><div class="chart" id="waistChart"></div></div>
-    <h2 class="sec">Metingen</h2>
-    <div id="bodyList"></div>
-  </section>
-
-  <!-- 4. CARDIO: stappen en cardio -->
-  <section id="v-cardio" class="view" hidden>
-    <form class="card" id="stepForm">
-      <h2>Stappen</h2>
-      <div class="grid2">
-        <label>Datum<input type="date" id="sDate" class="field" required></label>
-        <label>Stappen<input id="sSteps" inputmode="numeric" class="field" required></label>
-      </div>
-      <button class="primary">Opslaan</button>
-    </form>
-    <div class="card"><h2>Stappen, laatste 14 dagen</h2><div class="chart" id="stepChart"></div></div>
-    <form class="card" id="cardioForm">
-      <h2>Cardio toevoegen</h2>
-      <div class="grid2">
-        <label>Datum<input type="date" id="cDate" class="field" required></label>
-        <label>Soort<select id="cType" class="field">
-          <option>Fiets</option><option>Incline walk</option><option>Wandelen</option><option>Lopen</option>
-          <option>Roeier</option><option>Crosstrainer</option><option>Zwemmen</option><option>Andere</option>
-        </select></label>
-        <label>Minuten<input id="cMin" inputmode="numeric" class="field" required></label>
-        <label>Kilometer<input id="cKm" inputmode="decimal" class="field"></label>
-      </div>
-      <button class="primary">Opslaan</button>
-    </form>
-    <div class="card"><h2>Cardio per week (minuten)</h2><p class="hint">Inclusief de finishers uit je trainingen.</p><div class="chart" id="cardioChart"></div></div>
-    <h2 class="sec">Activiteiten</h2>
-    <div id="actList"></div>
-  </section>
-
-  <!-- 5. SCHEMA: oefeningen aanpassen + backup -->
+  <!-- 4. SCHEMA: oefeningen, sjablonen, account en backup -->
   <section id="v-plan" class="view" hidden>
-    <!-- Account: inloggen om te synchroniseren tussen toestellen -->
-    <div class="card" id="account">
+    <div class="row" style="margin-top:0">
+      <button class="ghost" id="tplBtn" aria-expanded="false">Kant-en-klaar schema</button>
+      <button class="ghost" id="libBtn">Oefeningen­bibliotheek</button>
+    </div>
+    <div id="tplList" hidden></div>
+
+    <div class="chips" id="planTabs" style="margin-top:16px"></div>
+    <div class="dayedit" id="dayEdit"></div>
+    <div id="planList"></div>
+    <button class="addbig" id="addEx">+ Oefening toevoegen</button>
+
+    <!-- Account -->
+    <div class="card" id="account" style="margin-top:28px">
       <h2>Account en synchronisatie</h2>
-      <!-- Stap 1: e-mail invullen -->
       <form id="loginForm">
-        <p class="hint">Geen wachtwoord nodig: je krijgt een mail met een inloglink.</p>
+        <p class="hint">Log in om dezelfde gegevens te zien op al je toestellen.</p>
         <label style="margin-top:8px">E-mail<input type="email" id="accEmail" class="field" autocomplete="email" inputmode="email" required></label>
         <label style="margin-top:8px" id="pwWrap" hidden>Wachtwoord<input type="password" id="accPass" class="field" autocomplete="current-password"></label>
         <button class="primary" id="sendBtn">Stuur inloglink</button>
         <button type="button" class="ghost wide" id="pwToggle">Inloggen met wachtwoord</button>
       </form>
-      <!-- Stap 2: link in de mail aantikken, of de code invullen -->
       <form id="codeForm" hidden>
         <p id="codeInfo" style="margin:8px 0 0"></p>
-        <div class="row"><button type="button" class="ghost filebtn" id="resendBtn">Opnieuw sturen</button><button type="button" class="ghost filebtn" id="otherEmail">Ander e-mailadres</button></div>
+        <div class="row"><button type="button" class="ghost" id="resendBtn">Opnieuw sturen</button><button type="button" class="ghost" id="otherEmail">Ander e-mailadres</button></div>
       </form>
       <div id="accIn" hidden>
         <p id="accWho" style="margin:8px 0 0"></p>
         <p class="hint" id="accSync"></p>
-        <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
+        <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost" id="logoutBtn">Uitloggen</button></div>
         <form id="pwForm" style="margin-top:14px">
           <label>Wachtwoord instellen <span class="hint">(om op een ander toestel zonder mail in te loggen)</span>
             <input type="password" id="newPass" class="field" autocomplete="new-password" minlength="6" placeholder="minstens 6 tekens"></label>
@@ -127,31 +120,14 @@
         </form>
       </div>
       <p class="accmsg" id="accMsg" role="status" aria-live="polite" hidden></p>
-      <div id="accIn" hidden>
-        <p id="accWho" style="margin:8px 0 0"></p>
-        <p class="hint" id="accSync"></p>
-        <div class="row"><button class="primary" id="syncBtn">Nu synchroniseren</button><button class="ghost filebtn" id="logoutBtn">Uitloggen</button></div>
-        <form id="pwForm" style="margin-top:14px">
-          <label>Wachtwoord instellen <span class="hint">(om op een ander toestel zonder mail in te loggen)</span>
-            <input type="password" id="newPass" class="field" autocomplete="new-password" minlength="6" placeholder="minstens 6 tekens"></label>
-          <button class="ghost wide" id="pwSave">Wachtwoord bewaren</button>
-        </form>
-      </div>
     </div>
-    <!-- Kant-en-klare schema's en de oefeningenbibliotheek -->
-    <div class="row" style="margin-top:0"><button class="ghost" id="tplBtn" aria-expanded="false">Kant-en-klaar schema</button><button class="ghost" id="libBtn">Oefeningen­bibliotheek</button></div>
-    <div id="tplList" hidden></div>
-    <h2 class="sec">Je schema</h2>
-    <div class="chips" id="planTabs"></div>
-    <div class="card" id="dayEdit"></div>
-    <div id="planList"></div>
-    <button class="ghost wide" id="addEx">+ Oefening toevoegen</button>
-    <div class="row"><button class="ghost" id="addDay">+ Dag toevoegen</button><button class="ghost danger" id="delDay">Dag verwijderen</button></div>
+
+    <!-- Backup -->
     <div class="card">
       <h2>Gegevens</h2>
       <p class="hint" id="backupInfo"></p>
       <div class="row">
-        <button class="primary" id="exportBtn">Backup maken</button>
+        <button class="ghost" id="exportBtn">Backup maken</button>
         <label class="ghost filebtn">Backup terugzetten<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       </div>
       <button class="ghost danger wide" id="resetPlan">Standaardschema terugzetten</button>
@@ -159,34 +135,43 @@
   </section>
 </main>
 
-<!-- Rusttimer onderaan -->
+<!-- Knop om snel iets toe te voegen -->
+<button class="fab" id="fab" aria-label="Snel toevoegen">+</button>
+
+<!-- Rusttimer -->
 <div class="timer" id="timer" role="timer" aria-live="polite">
-  <strong id="tLeft">0:00</strong><span id="tLbl">Rust</span>
-  <button id="tAdd">+30 s</button><button id="tStop">Stop</button>
+  <div class="tbar"><i id="tFill"></i></div>
+  <div class="tin"><strong id="tLeft">0:00</strong><span id="tLbl">Rust</span>
+  <button id="tMin">−15</button><button id="tAdd">+15</button><button id="tStop">Klaar</button></div>
 </div>
 
-<!-- Navigatie onderaan -->
+<!-- Navigatie -->
 <nav class="tabbar" id="tabbar">
-  <button data-v="train" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 10h2v4H2zM20 10h2v4h-2zM5 7h3v10H5zM16 7h3v10h-3zM8 11h8v2H8z"/></svg>Training</button>
+  <button data-v="start" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg>Vandaag</button>
+  <button data-v="train"><svg viewBox="0 0 24 24"><path d="M2 10h2v4H2zM20 10h2v4h-2zM5 7h3v10H5zM16 7h3v10h-3zM8 11h8v2H8z"/></svg>Training</button>
   <button data-v="progress"><svg viewBox="0 0 24 24"><path d="M3 20h18v-2H3zM5 16l4-5 4 3 6-8 1.6 1.2L13.4 17 9.4 14 6.6 17.6z"/></svg>Voortgang</button>
-  <button data-v="body"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 110 6 3 3 0 010-6zM8 9h8l-1 6h-2v7h-2v-7H9z"/></svg>Lichaam</button>
-  <button data-v="cardio"><svg viewBox="0 0 24 24"><path d="M2 12h4l2-5 4 10 3-7 2 2h5v2h-6l-1-1-3 7-4-10-1 2H2z"/></svg>Cardio</button>
   <button data-v="plan"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z"/></svg>Schema</button>
 </nav>
 
-<!-- Oefeningenbibliotheek (schuift over het scherm) -->
-<div class="lib" id="lib" hidden role="dialog" aria-modal="true" aria-labelledby="libTitle">
-  <div class="libhead">
-    <h2 id="libTitle">Oefeningen</h2>
-    <button class="ghost" id="libClose">Sluiten</button>
+<!-- Onderpaneel (sheet): snel toevoegen, oefening bewerken, training afronden -->
+<div class="sheetwrap" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div class="cardhead"><h2 id="sheetTitle"></h2><button class="mini" id="sheetClose">Sluiten</button></div>
+    <div id="sheetBody"></div>
   </div>
+</div>
+
+<!-- Oefeningenbibliotheek -->
+<div class="lib" id="lib" hidden role="dialog" aria-modal="true" aria-labelledby="libTitle">
+  <div class="libhead"><h2 id="libTitle">Oefeningen</h2><button class="mini" id="libClose">Sluiten</button></div>
   <div class="libbody">
     <div id="libListView">
       <input id="libSearch" class="field" type="search" placeholder="Zoek, bv. leg press, borst, kabel…" aria-label="Zoek oefening">
       <div class="grid2" style="margin-top:8px"><select id="libMuscle" class="field" aria-label="Spiergroep"></select><select id="libEquip" class="field" aria-label="Materiaal"></select></div>
       <div class="row"><button class="ghost" id="libBlank">Lege oefening</button><button class="ghost" id="libOwnBtn">+ Eigen oefening</button></div>
       <form id="ownForm" class="card" hidden>
-        <h3 style="font-size:18px">Eigen oefening</h3>
+        <h3>Eigen oefening</h3>
         <label style="margin-top:8px">Naam<input name="ownName" class="field" required maxlength="80"></label>
         <div class="grid2"><label>Hoofdspier<select name="ownMuscle" id="ownMuscle" class="field"></select></label><label>Materiaal<select name="ownEquip" id="ownEquip" class="field"></select></label></div>
         <label style="margin-top:8px">Soort<select name="ownMech" class="field"><option value="compound">Basisoefening (meerdere gewrichten)</option><option value="isolation">Isolatie (één spier)</option></select></label>
@@ -202,10 +187,10 @@
   </div>
 </div>
 
-<!-- Eigen bevestigingsvenster -->
-<dialog id="confirm"><p id="cMsg"></p><div class="row"><button class="ghost" value="no" id="cNo">Annuleren</button><button class="primary" id="cYes">Ja</button></div></dialog>
+<!-- Ja/nee-venster -->
+<dialog id="confirm"><p id="cMsg"></p><div class="row"><button class="ghost" id="cNo">Annuleren</button><button class="primary" id="cYes">Ja</button></div></dialog>
 
-<!-- Supabase-bibliotheek (vaste versie 2.120.0, mee in de app zodat ze offline in de cache zit) -->
+<!-- Supabase-bibliotheek (vaste versie 2.120.0, mee in de app voor offline gebruik) -->
 <script src="js/vendor/supabase.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -8,8 +8,9 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 
 | Bestand | Wat het doet |
 | --- | --- |
-| `index.html` | De structuur: de vijf schermen, de navigatie onderaan en de rusttimer. Bijna leeg: de inhoud tekent JavaScript erin. |
-| `styles.css` | Het uiterlijk. De kleuren staan bovenaan als variabelen en volgen de donkere modus van je gsm. |
+| `index.html` | De structuur: vier schermen (Vandaag, Training, Voortgang, Schema), de navigatie, de rusttimer en de panelen. Bijna leeg: de inhoud tekent JavaScript erin. |
+| `styles.css` | Het uiterlijk: donker en sportief. De kleuren staan bovenaan als variabelen. |
+| `fonts/` | Het lettertype Barlow Condensed (OFL), mee in de app zodat het offline werkt. |
 | `js/app.js` | De logica: wat er gebeurt als je tikt, typt of opslaat. In de kop staat de inhoudstafel. |
 | `js/db.js` | De opslag, in **IndexedDB**: een kleine database in je browser. |
 | `js/plan.js` | Het standaardschema. Wordt alleen de eerste keer gebruikt. |

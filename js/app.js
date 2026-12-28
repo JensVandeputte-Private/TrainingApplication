@@ -2,16 +2,16 @@
 // Opbouw van dit bestand:
 //   1. hulpfuncties
 //   2. gegevens laden en bewaren
-//   3. navigatie tussen de 5 schermen
-//   4. scherm Training      (sets loggen, wisselen, opslaan)
-//   5. scherm Voortgang     (grafieken + geschiedenis)
-//   6. scherm Lichaam       (gewicht en metingen)
-//   7. scherm Cardio        (stappen en cardio)
-//   8. scherm Schema        (oefeningen aanpassen, backup)
+//   3. navigatie tussen de 4 schermen
+//   4. scherm Vandaag      (volgende training, week, snelle cijfers)
+//   5. scherm Training     (één oefening tegelijk, sets afvinken, afronden)
+//   6. scherm Voortgang    (kracht, lichaam, cardio)
+//   7. scherm Schema       (oefeningen, sjablonen, account, backup)
+//   8. onderpaneel         (snel toevoegen, oefening bewerken)
 //   9. rusttimer
 //  10. opstarten
 //
-// Een belangrijk idee: de "state" (toestand) staat in gewone JavaScript-variabelen.
+// Het belangrijkste idee: de "state" (toestand) staat in gewone JavaScript-variabelen.
 // Bij elke wijziging bewaren we die in de database en tekenen we het scherm opnieuw (render).
 
 import * as db from './db.js';
@@ -20,7 +20,7 @@ import { lineChart, barChart } from './charts.js';
 import * as sync from './sync.js';
 import * as lib from './library.js';
 
-/* ---------- 1. hulpfuncties ---------- */
+/* ======================= 1. hulpfuncties ======================= */
 const $ = sel => document.querySelector(sel);
 // esc() maakt tekst veilig om in HTML te zetten (zodat bv. een "<" in een notitie geen code wordt).
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,12 +34,14 @@ const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Num
 const topReps = r => { const m = String(r).match(/(\d+)(?:-(\d+))?/); return m ? Number(m[2] || m[1]) : 0; };
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const restLabel = s => s >= 120 ? `${(s / 60).toLocaleString('nl-BE')} min` : `${s} sec`;
-// maandag van de week waarin een datum valt
+const restLabel = s => s >= 120 ? `${(s / 60).toLocaleString('nl-BE')} min` : `${s} s`;
 const weekStart = s => { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDate(d); };
-const lastWeeks = n => { const out = []; let w = parseDate(weekStart(today())); for (let i = 0; i < n; i++) { out.unshift(isoDate(w)); w.setDate(w.getDate() - 7); } return out; };
+const lastWeeks = n => { const out = []; const w = parseDate(weekStart(today())); for (let i = 0; i < n; i++) { out.unshift(isoDate(w)); w.setDate(w.getDate() - 7); } return out; };
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDate(d); };
+// Geschatte max (1RM) met de formule van Epley: gewicht × (1 + reps / 30).
+const e1rm = (kg, reps) => (kg || 0) * (1 + (reps || 0) / 30);
 
-// Eigen ja/nee-venster (mooier dan de standaard confirm() van de browser).
+// Eigen ja/nee-venster.
 function ask(msg, yes = 'Ja') {
   const d = $('#confirm');
   if (!d.showModal) return Promise.resolve(window.confirm(msg));
@@ -54,34 +56,31 @@ function ask(msg, yes = 'Ja') {
 function flash(msg) { $('#status').textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(setStatus, 4000); }
 function setStatus() {
   const st = sync.state, time = t => new Date(t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
-  const where = st.status === 'ok' ? `gesynchroniseerd ${time(st.lastSync)}` : st.status === 'bezig' ? 'synchroniseren…'
-    : st.status === 'fout' ? 'synchronisatie mislukt, nieuwe poging volgt' : 'alleen op dit toestel';
-  $('#status').textContent = `${db.IS_STAGING ? 'STAGING · ' : ''}${sessions.length} trainingen · ${where}`;
+  $('#status').textContent = st.status === 'ok' ? `Gesynchroniseerd om ${time(st.lastSync)}` : st.status === 'bezig' ? 'Synchroniseren…'
+    : st.status === 'fout' ? 'Synchronisatie mislukt, nieuwe poging volgt' : 'Alleen op dit toestel bewaard';
 }
 
-/* ---------- 2. gegevens ---------- */
-let plan;                 // je schema: { days: [...] }
-let sessions = [];        // trainingen, nieuwste eerst
-let body = [];            // metingen, oudste eerst
-let activity = [];        // stappen en cardio, oudste eerst
-let goal = null;          // doelgewicht
-let state = { day: null, draft: {}, note: {}, swap: {} }; // wat je nu aan het invullen bent
-let view = 'train', planDay = null, openSwap = null, metric = 'e1rm';
+/* ======================= 2. gegevens ======================= */
+let plan, sessions = [], body = [], activity = [], goal = null;
+// state = wat je nu aan het doen bent. Wordt lokaal bewaard (niet gesynchroniseerd).
+//   day: gekozen dag · draft: ingevulde sets · done: afgevinkte sets · extra: extra sets
+//   pos: welke oefening open staat · started: starttijd · note: notitie · swap: vervangers
+let state = { day: null, draft: {}, done: {}, extra: {}, pos: {}, started: {}, note: {}, swap: {} };
+let view = 'start', planDay = null, openSwap = false, metric = 'e1rm', progTab = 'kracht';
 
 async function loadAll() {
   plan = (await db.getKV('plan')) || structuredClone(DEFAULT_PLAN);
-  Object.assign(state, (await db.getKV('state')) || {});
+  const saved = (await db.getKV('state')) || {};
+  for (const k of Object.keys(state)) if (saved[k] != null) state[k] = saved[k];
   goal = (await db.getKV('goal')) ?? null;
   sessions = (await db.all('sessions')).sort((a, b) => b.savedAt - a.savedAt);
   body = (await db.all('body')).sort((a, b) => a.date.localeCompare(b.date));
   activity = (await db.all('activity')).sort((a, b) => a.date.localeCompare(b.date));
-  // Oudere schema's: koppel de standaardoefeningen aan de bibliotheek (voor foto's en uitleg).
   for (const d of plan.days) for (const x of d.x) if (!x.ref && DEFAULT_REFS[x.id]) x.ref = DEFAULT_REFS[x.id];
   if (!dayById(state.day)) state.day = nextDayId();
   if (!dayById(planDay)) planDay = plan.days[0].id;
 }
-// Bewaren met een kleine vertraging, zodat we niet bij elke toetsaanslag schrijven.
-function saveState() { clearTimeout(saveState.t); saveState.t = setTimeout(() => db.setKV('state', state), 300); }
+function saveState() { clearTimeout(saveState.t); saveState.t = setTimeout(() => db.setKV('state', state), 250); }
 function savePlan() { clearTimeout(savePlan.t); savePlan.t = setTimeout(() => db.setKV('plan', plan), 400); }
 
 const dayById = id => plan.days.find(d => d.id === id);
@@ -92,153 +91,274 @@ function nextDayId() {
   const i = plan.days.findIndex(d => d.id === last.dayId || d.name === last.day);
   return plan.days[(i + 1) % plan.days.length].id;
 }
-// Met "Wisselen" krijgt een oefening een eigen sleutel, zoals "la3:leg-press".
-// Zo heeft elke vervanger zijn eigen geschiedenis.
+// Een vervanger krijgt een eigen sleutel ("la3:leg-press") en dus een eigen geschiedenis.
 const swapOf = x => state.swap[state.day]?.[x.id] || null;
 const keyOf = x => { const s = swapOf(x); return s ? `${x.id}:${slug(s)}` : x.id; };
+const shownName = x => swapOf(x) || x.n;
 function lastFor(key) {
   for (const s of sessions) { const e = s.entries?.[key]; if (e && e.some(v => v[0] != null || v[1] != null)) return { s, e }; }
   return null;
 }
+function bestFor(key) { let b = 0; for (const s of sessions) for (const v of s.entries?.[key] || []) b = Math.max(b, e1rm(v[0], v[1])); return b; }
 function nameOfKey(key, s) {
   const [id] = key.split(':'); const x = exById(id);
-  if (key === id) return x ? x.n : id;
-  return (s?.names?.[key]) || sessions.find(z => z.names?.[key])?.names[key] || key.split(':')[1];
+  if (key === id) return x ? x.n : (lib.exercise(id)?.name || id);
+  return s?.names?.[key] || sessions.find(z => z.names?.[key])?.names[key] || key.split(':')[1];
 }
-
-/* ---------- 3. navigatie ---------- */
-const TITLES = { train: 'Training', progress: 'Voortgang', body: 'Lichaam', cardio: 'Cardio', plan: 'Schema' };
-function show(v) {
-  view = v;
-  for (const k of Object.keys(TITLES)) $('#v-' + k).hidden = k !== v;
-  for (const b of document.querySelectorAll('#tabbar button')) b.setAttribute('aria-pressed', b.dataset.v === v);
-  $('#title').textContent = TITLES[v];
-  render();
-  window.scrollTo({ top: 0 });
-}
-function render() {
-  if (view === 'train') renderTrain();
-  if (view === 'progress') renderProgress();
-  if (view === 'body') renderBody();
-  if (view === 'cardio') renderCardio();
-  if (view === 'plan') renderPlan();
-}
-$('#tabbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
-
-/* ---------- 4. Training ---------- */
-function dayChips(sel, current) {
-  $(sel).innerHTML = plan.days.map(d => `<button data-d="${esc(d.id)}" aria-pressed="${d.id === current}">${esc(d.name)}<small>${esc(d.focus || '')}</small></button>`).join('');
-}
-// Welke oefening uit de bibliotheek hoort bij deze kaart? Bij een vervanger zoeken we op naam.
 function refOf(x) {
   const sw = swapOf(x);
   if (!sw) return x.ref && lib.exercise(x.ref) ? x.ref : null;
   return lib.findByName(sw)?.id || null;
 }
-function prevText(x, key) {
-  const p = lastFor(key); if (!p) return '';
-  const sets = p.e.filter(v => v[0] != null || v[1] != null).map(v => x.c ? `${v[1] ?? '?'} min` : `${v[0] ?? '–'} kg × ${v[1] ?? '–'}`).join(' · ');
-  const hit = !x.c && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r));
-  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + (hit ? '<span class="up">Alle sets op max: tijd om zwaarder te gaan</span>' : '');
-}
-const filledCount = (x, vals) => vals.filter(v => v && (x.c ? v[1] != null : v[0] != null && v[1] != null)).length;
+const draftOf = () => state.draft[state.day] ??= {};
+const doneOf = () => state.done[state.day] ??= {};
+const setCount = x => x.s + (state.extra[state.day]?.[keyOf(x)] || 0);
+const isFull = x => { const d = doneOf()[keyOf(x)] || []; return d.filter(Boolean).length >= setCount(x); };
+const inProgress = id => Object.values(state.done[id] || {}).some(a => a.some(Boolean)) || Object.values(state.draft[id] || {}).some(a => a.some(v => v && (v[0] != null || v[1] != null)));
 
-function renderTrain() {
-  dayChips('#dayTabs', state.day);
-  const day = dayById(state.day), dr = state.draft[state.day] || {};
-  $('#exList').innerHTML = day.x.map(x => {
-    const key = keyOf(x), sw = swapOf(x), p = lastFor(key), vals = dr[key] || [];
-    const attrs = i => `data-x="${esc(key)}" data-e="${esc(x.id)}" data-i="${i}"`;
-    const rows = Array.from({ length: x.s }, (_, i) => {
-      const v = vals[i] || [], pv = p?.e[i] || [];
-      return x.c
-        ? `<span class="n">${i + 1}</span><input inputmode="decimal" aria-label="Minuten" placeholder="${esc(pv[1] ?? 'min')}" ${attrs(i)} data-k="1" value="${esc(v[1] ?? '')}" style="grid-column:span 2">`
-        : `<span class="n">${i + 1}</span><input inputmode="decimal" aria-label="Set ${i + 1} kg" placeholder="${esc(pv[0] ?? 'kg')}" ${attrs(i)} data-k="0" value="${esc(v[0] ?? '')}"><input inputmode="numeric" aria-label="Set ${i + 1} herhalingen" placeholder="${esc(pv[1] ?? 'reps')}" ${attrs(i)} data-k="1" value="${esc(v[1] ?? '')}">`;
-    }).join('');
-    const panel = openSwap === x.id ? `<div class="swp">
-        ${(x.alts || []).map(a => `<button class="chip${a === sw ? ' on' : ''}" data-pick="${esc(x.id)}" data-name="${esc(a)}">${esc(a)}</button>`).join('')}
-        <form class="own" data-own="${esc(x.id)}"><input id="own-${esc(x.id)}" placeholder="Andere oefening…" aria-label="Andere oefening"><button class="chip">Kies</button></form>
-        <button class="chip" data-libswap="${esc(x.id)}">Zoek in bibliotheek…</button>
-        ${sw ? `<button class="chip" data-pick="${esc(x.id)}" data-name="">Terug naar ${esc(x.n)}</button>` : ''}</div>` : '';
-    const ref = refOf(x);
-    return `<article class="ex${filledCount(x, vals) >= x.s ? ' done' : ''}" id="ex-${esc(x.id)}">
-      <div class="exh"><div><h3>${esc(sw || x.n)}</h3>
-        ${sw ? `<div class="alt swapped">in plaats van ${esc(x.n)}</div>` : x.a ? `<div class="alt">${esc(x.a)}</div>` : ''}
-        <div class="meta">${x.c ? esc(x.r) : `${x.s} sets × ${esc(x.r)} reps`}${x.rest ? ` · rust ${restLabel(x.rest)}` : ''}</div></div>
-        <button class="ghost swb" data-swap="${esc(x.id)}" aria-expanded="${openSwap === x.id}">Wisselen</button></div>
-      ${panel}${prevText(x, key)}
-      <div class="sets">${x.c ? '<span></span><span class="h" style="grid-column:span 2">Minuten</span>' : '<span></span><span class="h">Kg</span><span class="h">Reps</span>'}${rows}</div>
-      <div class="row">${x.rest ? `<button class="rest" data-rest="${x.rest}" data-n="${esc(sw || x.n)}">Rust ${restLabel(x.rest)}</button>` : ''}${p && !x.c ? `<button class="ghost" data-copy="${esc(key)}" data-e="${esc(x.id)}">Vorige overnemen</button>` : ''}${ref ? `<button class="ghost info" data-info="${esc(ref)}">Uitleg</button>` : ''}</div>
-      ${x.t ? `<details class="tip"><summary>Tip</summary>${esc(x.t)}</details>` : ''}
-    </article>`;
+/* ======================= 3. navigatie ======================= */
+const TITLES = { start: 'Vandaag', train: 'Training', progress: 'Voortgang', plan: 'Schema' };
+function show(v) {
+  view = v;
+  for (const k of Object.keys(TITLES)) $('#v-' + k).hidden = k !== v;
+  for (const b of document.querySelectorAll('#tabbar button')) b.setAttribute('aria-pressed', b.dataset.v === v);
+  $('#title').textContent = v === 'train' ? dayById(state.day).name : TITLES[v];
+  $('#fab').hidden = v === 'train';
+  render();
+  window.scrollTo({ top: 0 });
+}
+function render() {
+  if (view === 'start') renderStart();
+  if (view === 'train') renderTrain();
+  if (view === 'progress') renderProgress();
+  if (view === 'plan') renderPlan();
+}
+$('#tabbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+
+/* ======================= 4. Vandaag ======================= */
+function renderStart() {
+  const d = dayById(state.day), busy = inProgress(d.id);
+  const last = sessions.find(s => s.dayId === d.id || s.day === d.name);
+  const mins = Math.round(d.x.reduce((t, x) => t + (x.c ? (topReps(x.r) || 10) : x.s * (1 + (x.rest || 60) / 60)), 0) / 5) * 5;
+  $('#startNext').innerHTML = `<div class="next">
+      <div class="lab">${busy ? 'Bezig' : 'Volgende training'}</div>
+      <h2>${esc(d.name)}</h2>
+      <div class="meta">${esc(d.focus || '')}${d.focus ? ' · ' : ''}${d.x.length} oefeningen · ±${mins} min${last ? ` · vorige keer ${esc(fmtDate(last.date))}` : ''}</div>
+      <ul>${d.x.slice(0, 5).map(x => `<li>${esc(shownName(x))} <span>${x.c ? esc(x.r) : `${x.s}×${esc(x.r)}`}</span></li>`).join('')}${d.x.length > 5 ? `<li><span>+ ${d.x.length - 5} meer</span></li>` : ''}</ul>
+      <button class="go" id="goTrain">${busy ? 'Verder trainen' : 'Start training'}</button>
+    </div>
+    <div class="chips" id="startDays">${plan.days.map(z => `<button data-d="${esc(z.id)}" aria-pressed="${z.id === d.id}">${esc(z.name)}<small>${esc(z.focus || '')}</small></button>`).join('')}</div>`;
+
+  // week: maandag tot zondag
+  const ws = parseDate(weekStart(today())), names = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
+  const done = new Set(sessions.map(s => s.date));
+  let count = 0;
+  $('#weekStrip').innerHTML = names.map((n, i) => {
+    const dt = new Date(ws); dt.setDate(ws.getDate() + i); const iso = isoDate(dt), did = done.has(iso); if (did) count++;
+    return `<div>${n}<i class="${did ? 'done' : ''} ${iso === today() ? 'today' : ''}">${did ? '✓' : dt.getDate()}</i></div>`;
   }).join('');
-  $('#note').value = state.note[state.day] || '';
+  $('#weekCount').textContent = `${count} van ${plan.days.length} trainingen`;
+
+  // tegels: gewicht, stappen vandaag, cardio deze week
+  const w = body.filter(b => b.weight != null), lastW = w.at(-1);
+  const weekAgo = [...w].reverse().find(b => b.date <= daysAgo(7));
+  const diff = lastW && weekAgo ? lastW.weight - weekAgo.weight : null;
+  const steps = activity.find(a => a.id === 'steps-' + today())?.steps;
+  const cardio = cardioMinutesInWeek(weekStart(today()));
+  $('#tiles').innerHTML = `
+    <button class="tile" data-quick="weight"><small>Gewicht</small><b>${lastW ? fmtNum(lastW.weight) : '–'}</b>${diff != null ? `<em class="${diff < 0 ? 'good' : ''}">${diff > 0 ? '+' : ''}${fmtNum(diff)} kg / week</em>` : `<span class="add">+ invullen</span>`}</button>
+    <button class="tile" data-quick="steps"><small>Stappen vandaag</small><b>${steps ? (steps / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 }) + 'k' : '–'}</b>${steps ? `<em class="${steps >= 8000 ? 'good' : ''}">doel 8k</em>` : `<span class="add">+ invullen</span>`}</button>
+    <button class="tile" data-quick="cardio"><small>Cardio week</small><b>${cardio}<span style="font-size:16px"> min</span></b><em class="${cardio >= 60 ? 'good' : ''}">doel 60 min</em></button>`;
+
+  // klaar om zwaarder te gaan
+  const ready = [];
+  for (const day of plan.days) for (const x of day.x) {
+    if (x.c) continue; const p = lastFor(x.id);
+    if (p && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r))) ready.push({ x, kg: Math.max(...p.e.map(v => v[0] || 0)) });
+  }
+  $('#readyUp').innerHTML = ready.length ? `<div class="card ready"><h2>Klaar om zwaarder te gaan</h2><ul>${ready.slice(0, 5).map(r => `<li>${esc(r.x.n)}<span>${r.kg ? `${fmtNum(r.kg)} → ${fmtNum(r.kg + (r.kg >= 20 ? 2.5 : 1))} kg` : 'meer reps'}</span></li>`).join('')}</ul></div>` : '';
+
+  $('#recent').innerHTML = sessions.length ? `<h2 class="sec">Recent</h2>` + sessions.slice(0, 3).map(s => {
+    const sets = Object.values(s.entries || {}).reduce((t, e) => t + e.length, 0);
+    return `<div class="item itemrow"><div><b>${esc(s.day)}</b><div class="k">${esc(fmtDate(s.date))} · ${sets} sets${s.minutes ? ` · ${s.minutes} min` : ''}</div></div></div>`;
+  }).join('') : '';
+}
+$('#v-start').addEventListener('click', e => {
+  if (e.target.closest('#goTrain')) { show('train'); return; }
+  const d = e.target.closest('#startDays [data-d]'); if (d) { state.day = d.dataset.d; saveState(); renderStart(); return; }
+});
+
+/* ======================= 5. Training ======================= */
+function prevLine(x, key) {
+  const p = lastFor(key); if (!p) return '';
+  const sets = p.e.filter(v => v[0] != null || v[1] != null).map(v => x.c ? `${v[1] ?? '?'} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · ');
+  const hit = !x.c && p.e.length >= x.s && p.e.slice(0, x.s).every(v => v[1] != null && v[1] >= topReps(x.r));
+  return `<p class="prev">Vorige keer (${esc(fmtDate(p.s.date))}): <b>${esc(sets)}</b></p>` + (hit ? '<span class="up">Alle sets op max: ga zwaarder</span>' : '');
+}
+// Wat staat er (grijs) in een leeg vakje? De vorige set van vandaag, anders dezelfde set van vorige keer.
+function suggestion(x, key, i, k) {
+  const cur = draftOf()[key] || [];
+  for (let j = i - 1; j >= 0; j--) if (cur[j]?.[k] != null) return cur[j][k];
+  const p = lastFor(key);
+  return p?.e[i]?.[k] ?? p?.e.at(-1)?.[k] ?? null;
+}
+function renderTrain() {
+  const d = dayById(state.day);
+  $('#title').textContent = d.name;
+  $('#dayTabs').innerHTML = plan.days.map(z => `<button data-d="${esc(z.id)}" aria-pressed="${z.id === d.id}">${esc(z.name)}<small>${esc(z.focus || '')}</small></button>`).join('');
+  if (!d.x.length) { $('#exNav').innerHTML = ''; $('#exFocus').innerHTML = '<p class="empty">Deze dag heeft nog geen oefeningen. Voeg ze toe bij Schema.</p>'; return; }
+  let pos = Math.min(state.pos[d.id] || 0, d.x.length - 1);
+  $('#exNav').innerHTML = d.x.map((x, i) => `<button data-go="${i}" class="${i === pos ? 'cur' : ''} ${isFull(x) ? 'full' : ''}">${i + 1}. ${esc(shownName(x))}</button>`).join('');
+  document.querySelector('#exNav .cur')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  const x = d.x[pos], key = keyOf(x), sw = swapOf(x), vals = draftOf()[key] || [], dn = doneOf()[key] || [];
+  const n = setCount(x), firstOpen = Array.from({ length: n }, (_, i) => i).find(i => !dn[i]);
+  const step = (i, k, unit) => {
+    const v = vals[i]?.[k], sug = suggestion(x, key, i, k);
+    return `<div class="step"><button data-st="-1" data-i="${i}" data-k="${k}" aria-label="min">−</button>
+      <input inputmode="decimal" data-i="${i}" data-k="${k}" value="${esc(v ?? '')}" placeholder="${esc(sug ?? unit)}" aria-label="Set ${i + 1} ${unit}">
+      <button data-st="1" data-i="${i}" data-k="${k}" aria-label="plus">+</button></div>`;
+  };
+  const rows = Array.from({ length: n }, (_, i) => `<div class="set ${dn[i] ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}">
+      <span class="sn">${i + 1}</span>${x.c ? step(i, 1, 'min') : step(i, 0, 'kg') + step(i, 1, 'reps')}
+      <button class="chk" data-chk="${i}" aria-label="Set ${i + 1} klaar">✓</button></div>`).join('');
+  const ref = refOf(x), last = pos === d.x.length - 1;
+  $('#exFocus').innerHTML = `<div class="focus ${x.c ? 'cardio' : ''}">
+      <div class="num">Oefening ${pos + 1} van ${d.x.length}</div>
+      <h2>${esc(shownName(x))}</h2>
+      ${sw ? `<div class="alt swapped">in plaats van ${esc(x.n)}</div>` : x.a ? `<div class="alt">${esc(x.a)}</div>` : ''}
+      <div class="target"><span>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}</span>${x.rest ? `<span>rust ${restLabel(x.rest)}</span>` : ''}</div>
+      ${prevLine(x, key)}
+      <div class="tools">${ref ? `<button class="ghost" data-info="${esc(ref)}">Uitleg</button>` : ''}<button class="ghost" id="swapBtn" aria-expanded="${openSwap}">Wisselen</button></div>
+      ${openSwap ? `<div class="swp">${(x.alts || []).map(a => `<button class="chip${a === sw ? ' on' : ''}" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
+        <button class="chip" id="libSwap">Zoek in bibliotheek…</button>
+        ${sw ? `<button class="chip" data-pick="">Terug naar ${esc(x.n)}</button>` : ''}</div>` : ''}
+      ${x.c ? '<div class="sethead" style="grid-template-columns:26px 1fr 48px"><span></span><span>minuten</span><span></span></div>' : '<div class="sethead"><span></span><span>kg</span><span>reps</span><span></span></div>'}
+      ${rows}
+      <button class="addset" id="addSet">+ Set toevoegen</button>
+      ${x.t ? `<details class="tip"><summary>Tip</summary>${esc(x.t)}</details>` : ''}
+    </div>
+    <div class="navbtns">
+      <button class="ghost" id="prevEx" ${pos === 0 ? 'disabled' : ''}>← Vorige</button>
+      ${last ? '<button class="finish" id="finishBtn">Training afronden</button>' : '<button class="nextbtn" id="nextEx">Volgende →</button>'}
+    </div>
+    ${!last ? '<button class="ghost wide" id="finishBtn2">Training nu afronden</button>' : ''}
+    <label class="lbl" for="note" style="margin-top:16px">Notitie bij deze training</label>
+    <input id="note" class="field" placeholder="Bv. leg press was bezet" value="${esc(state.note[state.day] || '')}">`;
+}
+function goEx(i) { const d = dayById(state.day); state.pos[d.id] = Math.max(0, Math.min(i, d.x.length - 1)); openSwap = false; saveState(); renderTrain(); window.scrollTo({ top: 0 }); }
+const curEx = () => { const d = dayById(state.day); return d.x[Math.min(state.pos[d.id] || 0, d.x.length - 1)]; };
+function setVal(key, i, k, v) {
+  const arr = draftOf()[key] ??= [];
+  for (let j = 0; j <= i; j++) arr[j] ??= [null, null];
+  arr[i][k] = v;
 }
 
-$('#dayTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.day = b.dataset.d; openSwap = null; saveState(); renderTrain(); });
-
-// Elke toetsaanslag in een set-vakje komt hier binnen.
 $('#v-train').addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'note') { state.note[state.day] = t.value; saveState(); return; }
-  if (!t.dataset.x) return;
-  const dr = state.draft[state.day] ??= {};
-  const arr = dr[t.dataset.x] ??= [];
-  const i = +t.dataset.i;
-  for (let j = 0; j <= i; j++) arr[j] ??= [null, null];
-  arr[i][+t.dataset.k] = t.value === '' ? null : num(t.value);
+  if (t.dataset.i == null) return;
+  setVal(keyOf(curEx()), +t.dataset.i, +t.dataset.k, t.value === '' ? null : num(t.value));
   saveState();
-  const x = exById(t.dataset.e);
-  $('#ex-' + CSS.escape(x.id)).classList.toggle('done', filledCount(x, arr) >= x.s);
 });
-
-$('#exList').addEventListener('click', e => {
-  const r = e.target.closest('[data-rest]'); if (r) { startTimer(+r.dataset.rest, r.dataset.n); return; }
-  const c = e.target.closest('[data-copy]');
-  if (c) { const p = lastFor(c.dataset.copy); if (!p) return; (state.draft[state.day] ??= {})[c.dataset.copy] = p.e.map(v => [...v]); saveState(); renderTrain(); return; }
-  const s = e.target.closest('[data-swap]'); if (s) { openSwap = openSwap === s.dataset.swap ? null : s.dataset.swap; renderTrain(); return; }
-  const pk = e.target.closest('[data-pick]'); if (pk) { pickSwap(pk.dataset.pick, pk.dataset.name); return; }
+$('#v-train').addEventListener('click', e => {
+  const x = curEx();
+  const dt = e.target.closest('#dayTabs [data-d]'); if (dt) { state.day = dt.dataset.d; openSwap = false; saveState(); renderTrain(); return; }
+  const go = e.target.closest('[data-go]'); if (go) { goEx(+go.dataset.go); return; }
+  if (e.target.closest('#prevEx')) { goEx((state.pos[state.day] || 0) - 1); return; }
+  if (e.target.closest('#nextEx')) { goEx((state.pos[state.day] || 0) + 1); return; }
+  if (e.target.closest('#finishBtn, #finishBtn2')) { finishSheet(); return; }
+  const key = keyOf(x);
+  // +/− knoppen: starten bij de grijze suggestie als het vakje leeg is
+  const st = e.target.closest('[data-st]');
+  if (st) {
+    const i = +st.dataset.i, k = +st.dataset.k, cur = draftOf()[key]?.[i]?.[k] ?? suggestion(x, key, i, k) ?? 0;
+    const stepSize = k === 0 ? (cur >= 20 ? 2.5 : 1) : 1;
+    setVal(key, i, k, Math.max(0, Math.round((cur + stepSize * +st.dataset.st) * 10) / 10));
+    saveState();
+    const inp = document.querySelector(`#exFocus input[data-i="${i}"][data-k="${k}"]`); if (inp) inp.value = draftOf()[key][i][k];
+    return;
+  }
+  // vinkje: lege vakjes krijgen de suggestie, de rusttimer start vanzelf
+  const ck = e.target.closest('[data-chk]');
+  if (ck) {
+    const i = +ck.dataset.chk, dn = doneOf()[key] ??= [];
+    if (dn[i]) { dn[i] = false; saveState(); renderTrain(); return; }
+    for (const k of x.c ? [1] : [0, 1]) if (draftOf()[key]?.[i]?.[k] == null) { const s = suggestion(x, key, i, k); if (s != null) setVal(key, i, k, s); }
+    const v = draftOf()[key]?.[i];
+    if (!v || v[1] == null || (!x.c && v[0] == null)) { flash('Vul eerst kilo en herhalingen in.'); return; }
+    dn[i] = true; state.started[state.day] ??= Date.now();
+    saveState(); renderTrain();
+    if (x.rest && !isFull(x)) startTimer(x.rest, shownName(x));
+    else if (isFull(x)) { if (x.rest) startTimer(x.rest, shownName(x)); flash('Oefening klaar. Tik op Volgende.'); }
+    return;
+  }
+  if (e.target.closest('#addSet')) { const ex = state.extra[state.day] ??= {}; ex[key] = (ex[key] || 0) + 1; saveState(); renderTrain(); return; }
+  if (e.target.closest('#swapBtn')) { openSwap = !openSwap; renderTrain(); return; }
+  const pk = e.target.closest('[data-pick]'); if (pk) { pickSwap(x.id, pk.dataset.pick); return; }
   const inf = e.target.closest('[data-info]'); if (inf) { lib.open({ mode: 'browse', detail: inf.dataset.info, title: 'Uitleg' }); return; }
-  const ls = e.target.closest('[data-libswap]');
-  if (ls) {
-    const x = exById(ls.dataset.libswap), base = x.ref && lib.exercise(x.ref);
+  if (e.target.closest('#libSwap')) {
+    const base = x.ref && lib.exercise(x.ref);
     lib.open({ mode: 'swap', title: `Vervanger voor ${x.n}`, muscle: base?.primary_muscles[0] || '', similarTo: base?.id, onPick: ex => pickSwap(x.id, ex.name) });
   }
-});
-$('#exList').addEventListener('submit', e => {
-  e.preventDefault(); const f = e.target.closest('[data-own]'); if (!f) return;
-  const v = document.getElementById('own-' + f.dataset.own).value.trim().slice(0, 60);
-  if (v) pickSwap(f.dataset.own, v);
 });
 function pickSwap(id, name) {
   const m = state.swap[state.day] ??= {};
   if (name && slug(name)) m[id] = name; else delete m[id];
-  openSwap = null; saveState(); renderTrain();
-  document.getElementById('ex-' + id)?.scrollIntoView({ block: 'nearest' });
+  openSwap = false; saveState(); renderTrain();
 }
 
-$('#saveBtn').addEventListener('click', async () => {
-  const day = dayById(state.day), dr = state.draft[state.day] || {}, entries = {}, names = {};
-  for (const x of day.x) {
-    const k = keyOf(x), e = (dr[k] || []).filter(v => v && (v[0] != null || v[1] != null));
+// Afronden: samenvatting met records, dan opslaan.
+function collect() {
+  const d = dayById(state.day), entries = {}, names = {};
+  for (const x of d.x) {
+    const k = keyOf(x), e = (draftOf()[k] || []).filter(v => v && (v[0] != null || v[1] != null));
     if (e.length) { entries[k] = e; if (k !== x.id) names[k] = swapOf(x); }
   }
-  if (!Object.keys(entries).length) { flash('Vul eerst minstens één set in.'); return; }
-  const rec = { id: newId('s'), date: today(), dayId: day.id, day: day.name, savedAt: Date.now(), entries, names, note: (state.note[state.day] || '').trim() };
+  return { d, entries, names };
+}
+function finishSheet() {
+  const { d, entries } = collect();
+  const sets = Object.values(entries).reduce((t, e) => t + e.length, 0);
+  if (!sets) { flash('Je hebt nog geen sets ingevuld.'); return; }
+  let vol = 0; const prs = [];
+  for (const [k, e] of Object.entries(entries)) {
+    const x = exById(k.split(':')[0]); if (x?.c) continue;
+    e.forEach(v => vol += (v[0] || 0) * (v[1] || 0));
+    const best = Math.max(...e.map(v => e1rm(v[0], v[1]))), before = bestFor(k);
+    if (before && best > before + 0.1) prs.push(`${nameOfKey(k)}: <b>${fmtNum(best)} kg</b> geschatte max (was ${fmtNum(before)})`);
+  }
+  const mins = state.started[state.day] ? Math.max(1, Math.round((Date.now() - state.started[state.day]) / 60000)) : null;
+  openSheet(`${d.name} afronden`, `
+    <div class="sum"><div><b>${sets}</b>sets</div><div><b>${Math.round(vol).toLocaleString('nl-BE')}</b>kg volume</div><div><b>${mins ?? '–'}</b>minuten</div></div>
+    ${prs.length ? `<h3 style="margin-top:14px">Nieuwe records</h3><ul class="prs">${prs.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}
+    <label style="margin-top:14px">Notitie<input id="finNote" class="field" value="${esc(state.note[state.day] || '')}" placeholder="Hoe voelde het?"></label>
+    <button class="primary" id="finSave">Training opslaan</button>`);
+  $('#finSave').onclick = () => saveSession(mins);
+}
+async function saveSession(mins) {
+  const { d, entries, names } = collect();
+  const rec = { id: newId('s'), date: today(), dayId: d.id, day: d.name, savedAt: Date.now(), entries, names, note: ($('#finNote')?.value || '').trim(), minutes: mins };
   try {
     await db.put('sessions', rec);
     sessions.unshift(rec);
-    delete state.draft[state.day]; delete state.note[state.day];
-    state.day = nextDayId(); openSwap = null;
+    for (const k of ['draft', 'done', 'extra', 'pos', 'started', 'note']) delete state[k][d.id];
+    state.day = nextDayId(); openSwap = false;
     await db.setKV('state', state);
-    renderTrain(); window.scrollTo({ top: 0 });
-    flash(`${day.name} opgeslagen. Volgende keer: ${dayById(state.day).name}.`);
+    closeSheet(); show('start');
+    flash(`${d.name} opgeslagen. Volgende keer: ${dayById(state.day).name}.`);
   } catch { flash('Opslaan lukte niet. Je invoer staat er nog.'); }
-});
+}
 
-/* ---------- 5. Voortgang ---------- */
-// Geschatte max (1RM) met de formule van Epley: gewicht × (1 + reps / 30).
-const e1rm = (kg, reps) => kg * (1 + reps / 30);
+/* ======================= 6. Voortgang ======================= */
+$('#progSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { progTab = b.dataset.p; renderProgress(); } });
+function renderProgress() {
+  for (const b of document.querySelectorAll('#progSeg button')) b.setAttribute('aria-pressed', b.dataset.p === progTab);
+  for (const t of ['kracht', 'lichaam', 'cardio']) $('#p-' + t).hidden = t !== progTab;
+  if (progTab === 'kracht') renderStrength();
+  if (progTab === 'lichaam') renderBody();
+  if (progTab === 'cardio') renderCardio();
+}
 function exerciseOptions() {
   const opts = new Map();
   for (const d of plan.days) for (const x of d.x) if (!x.c) opts.set(x.id, `${x.n} (${d.name})`);
@@ -252,17 +372,17 @@ function seriesFor(key) {
   for (const s of [...sessions].reverse()) {
     const sets = (s.entries?.[key] || []).filter(v => v[1] != null);
     if (!sets.length) continue;
-    const bw = sets.every(v => !v[0]);           // alleen lichaamsgewicht
+    const bw = sets.every(v => !v[0]);
     let y;
     if (bw) y = Math.max(...sets.map(v => v[1]));
-    else if (metric === 'e1rm') y = Math.max(...sets.map(v => e1rm(v[0] || 0, v[1])));
+    else if (metric === 'e1rm') y = Math.max(...sets.map(v => e1rm(v[0], v[1])));
     else if (metric === 'top') y = Math.max(...sets.map(v => v[0] || 0));
     else y = sets.reduce((t, v) => t + (v[0] || 0) * v[1], 0);
     pts.push({ x: s.date, y: Math.round(y * 10) / 10, bw });
   }
   return pts;
 }
-function renderProgress() {
+function renderStrength() {
   const opts = exerciseOptions(), pick = $('#exPick'), cur = pick.value;
   pick.innerHTML = opts.length ? opts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('') : '<option>Nog geen trainingen</option>';
   if (opts.some(([k]) => k === cur)) pick.value = cur;
@@ -271,16 +391,9 @@ function renderProgress() {
   const unit = pts[0]?.bw ? 'reps' : 'kg';
   lineChart($('#exChart'), pts, { unit });
   $('#exHint').textContent = pts.length > 1
-    ? `${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmtNum(pts.at(-1).y - pts[0].y)} ${unit} sinds ${fmtDate(pts[0].x)}${pts[0].bw ? ' (lichaamsgewicht: herhalingen)' : ''}. ${metric === 'e1rm' ? 'Geschatte max = wat je ongeveer 1 keer zou kunnen tillen.' : ''}`
+    ? `${pts.at(-1).y >= pts[0].y ? '+' : ''}${fmtNum(pts.at(-1).y - pts[0].y)} ${unit} sinds ${fmtDate(pts[0].x)}. ${metric === 'e1rm' ? 'Geschatte max = wat je ongeveer 1 keer zou kunnen tillen.' : ''}`
     : 'Na twee trainingen met deze oefening zie je hier je vooruitgang.';
-  const weeks = lastWeeks(8);
-  barChart($('#weekChart'), weeks.map(w => ({ label: parseDate(w).toLocaleDateString('nl-BE', { day: 'numeric', month: 'numeric' }), y: sessions.filter(s => weekStart(s.date) === w).length })), { line: plan.days.length });
-  renderHistory();
-}
-$('#exPick').addEventListener('change', renderProgress);
-$('#metric').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { metric = b.dataset.m; renderProgress(); } });
-
-function renderHistory() {
+  barChart($('#weekChart'), lastWeeks(8).map(w => ({ label: parseDate(w).toLocaleDateString('nl-BE', { day: 'numeric', month: 'numeric' }), y: sessions.filter(s => weekStart(s.date) === w).length })), { line: plan.days.length });
   $('#histList').innerHTML = sessions.length ? sessions.map(s => {
     let vol = 0, sets = 0;
     const li = Object.entries(s.entries || {}).map(([k, e]) => {
@@ -288,13 +401,42 @@ function renderHistory() {
       if (!x?.c) e.forEach(v => vol += (Number(v[0]) || 0) * (Number(v[1]) || 0));
       return `<li>${esc(nameOfKey(k, s))}<br><span>${esc(e.map(v => x?.c ? `${v[1]} min` : `${v[0] ?? '–'}×${v[1] ?? '–'}`).join(' · '))}</span></li>`;
     }).join('');
-    return `<div class="item"><h3>${esc(s.day)} · ${esc(fmtDate(s.date))}</h3>
-      <div class="k">${sets} sets · ${Math.round(vol).toLocaleString('nl-BE')} kg volume</div>
+    return `<details class="item"><summary><b>${esc(s.day)}</b> · ${esc(fmtDate(s.date))}<div class="k">${sets} sets · ${Math.round(vol).toLocaleString('nl-BE')} kg${s.minutes ? ` · ${s.minutes} min` : ''}</div></summary>
       ${s.note ? `<p class="hint">${esc(s.note)}</p>` : ''}<ul>${li}</ul>
-      <button class="ghost del danger" data-del="sessions" data-id="${esc(s.id)}">Verwijderen</button></div>`;
+      <button class="del" data-del="sessions" data-id="${esc(s.id)}">Verwijderen</button></details>`;
   }).join('') : '<p class="empty">Nog geen trainingen opgeslagen.</p>';
 }
+$('#exPick').addEventListener('change', renderStrength);
+$('#metric').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { metric = b.dataset.m; renderStrength(); } });
 
+function renderBody() {
+  const w = body.filter(b => b.weight != null).map(b => ({ x: b.date, y: b.weight }));
+  lineChart($('#wChart'), w, { unit: 'kg', goal });
+  const st = [];
+  if (w.length) st.push(['Nu', `${fmtNum(w.at(-1).y)} kg`]);
+  if (w.length > 1) st.push(['Sinds start', `${w.at(-1).y - w[0].y > 0 ? '+' : ''}${fmtNum(w.at(-1).y - w[0].y)} kg`]);
+  if (w.length && goal != null) st.push(['Nog te gaan', `${fmtNum(Math.max(0, w.at(-1).y - goal))} kg`]);
+  $('#wStats').innerHTML = st.map(([l, v]) => `<div>${l}<b>${esc(v)}</b></div>`).join('');
+  lineChart($('#waistChart'), body.filter(b => b.waist != null).map(b => ({ x: b.date, y: b.waist })), { unit: 'cm' });
+  $('#bodyList').innerHTML = [...body].reverse().map(b => `<div class="item itemrow"><div><b>${esc(fmtDate(b.date))}</b>
+    <div class="k">${[b.weight != null && `${fmtNum(b.weight)} kg`, b.waist != null && `taille ${fmtNum(b.waist)} cm`, b.chest != null && `borst ${fmtNum(b.chest)} cm`, b.arm != null && `arm ${fmtNum(b.arm)} cm`].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <button class="del" data-del="body" data-id="${esc(b.id)}" aria-label="Verwijderen">✕</button></div>`).join('') || '<p class="empty">Nog geen metingen.</p>';
+}
+function cardioMinutesInWeek(w) {
+  let m = activity.filter(a => a.kind === 'cardio' && weekStart(a.date) === w).reduce((t, a) => t + (a.min || 0), 0);
+  for (const s of sessions) if (weekStart(s.date) === w) for (const [k, e] of Object.entries(s.entries || {})) {
+    if (exById(k.split(':')[0])?.c) m += e.reduce((t, v) => t + (Number(v[1]) || 0), 0);
+  }
+  return m;
+}
+function renderCardio() {
+  const days = []; for (let i = 13; i >= 0; i--) days.push(daysAgo(i));
+  barChart($('#stepChart'), days.map(d => ({ label: String(parseDate(d).getDate()), y: activity.find(a => a.id === 'steps-' + d)?.steps || 0 })), { line: 8000 });
+  barChart($('#cardioChart'), lastWeeks(8).map(w => ({ label: parseDate(w).toLocaleDateString('nl-BE', { day: 'numeric', month: 'numeric' }), y: cardioMinutesInWeek(w) })), { line: 60 });
+  $('#actList').innerHTML = [...activity].reverse().slice(0, 40).map(a => `<div class="item itemrow"><div><b>${esc(fmtDate(a.date))}</b>
+    <div class="k">${a.kind === 'steps' ? `${Number(a.steps).toLocaleString('nl-BE')} stappen` : `${esc(a.type)} · ${a.min} min${a.km ? ` · ${fmtNum(a.km)} km` : ''}`}</div></div>
+    <button class="del" data-del="activity" data-id="${esc(a.id)}" aria-label="Verwijderen">✕</button></div>`).join('') || '<p class="empty">Nog niets ingevuld.</p>';
+}
 // Eén verwijderknop-handler voor alle lijsten.
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -304,123 +446,46 @@ document.addEventListener('click', async e => {
   if (store === 'sessions') sessions = sessions.filter(s => s.id !== id);
   if (store === 'body') body = body.filter(s => s.id !== id);
   if (store === 'activity') activity = activity.filter(s => s.id !== id);
-  render(); setStatus();
+  render();
 });
 
-/* ---------- 6. Lichaam ---------- */
-function renderBody() {
-  if (!$('#bDate').value) $('#bDate').value = today();
-  $('#bGoal').value = goal ?? '';
-  const w = body.filter(b => b.weight != null).map(b => ({ x: b.date, y: b.weight }));
-  lineChart($('#wChart'), w, { unit: 'kg', goal });
-  const st = [];
-  if (w.length) st.push(['Nu', `${fmtNum(w.at(-1).y)} kg`]);
-  if (w.length > 1) st.push(['Sinds start', `${w.at(-1).y - w[0].y > 0 ? '+' : ''}${fmtNum(w.at(-1).y - w[0].y)} kg`]);
-  if (w.length && goal != null) st.push(['Nog te gaan', `${fmtNum(Math.max(0, w.at(-1).y - goal))} kg`]);
-  $('#wStats').innerHTML = st.map(([l, v]) => `<div>${l}<b>${esc(v)}</b></div>`).join('');
-  lineChart($('#waistChart'), body.filter(b => b.waist != null).map(b => ({ x: b.date, y: b.waist })), { unit: 'cm' });
-  $('#bodyList').innerHTML = [...body].reverse().map(b => `<div class="item itemrow"><div><h3>${esc(fmtDate(b.date))}</h3>
-    <div class="k">${[b.weight != null && `${fmtNum(b.weight)} kg`, b.waist != null && `taille ${fmtNum(b.waist)} cm`, b.chest != null && `borst ${fmtNum(b.chest)} cm`, b.arm != null && `arm ${fmtNum(b.arm)} cm`].filter(Boolean).map(esc).join(' · ')}</div></div>
-    <button class="ghost del danger" data-del="body" data-id="${esc(b.id)}">×</button></div>`).join('') || '<p class="empty">Nog geen metingen.</p>';
-}
-$('#bodyForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const date = $('#bDate').value;
-  const g = num($('#bGoal').value);
-  if (g !== goal) { goal = g; await db.setKV('goal', goal); }
-  const fields = { weight: num($('#bWeight').value), waist: num($('#bWaist').value), chest: num($('#bChest').value), arm: num($('#bArm').value) };
-  if (Object.values(fields).every(v => v == null)) { renderBody(); flash(g != null ? 'Doelgewicht bewaard.' : 'Vul minstens één meting in.'); return; }
-  // Bestaat er al een meting op die datum? Dan vullen we die aan.
-  const old = body.find(b => b.date === date) || { id: 'b-' + date, date };
-  const rec = { ...old }; for (const [k, v] of Object.entries(fields)) if (v != null) rec[k] = v;
-  await db.put('body', rec);
-  body = body.filter(b => b.id !== rec.id).concat(rec).sort((a, b) => a.date.localeCompare(b.date));
-  for (const id of ['#bWeight', '#bWaist', '#bChest', '#bArm']) $(id).value = '';
-  renderBody(); flash('Meting opgeslagen.');
-});
-
-/* ---------- 7. Cardio ---------- */
-function cardioMinutesInWeek(w) {
-  let m = activity.filter(a => a.kind === 'cardio' && weekStart(a.date) === w).reduce((t, a) => t + (a.min || 0), 0);
-  for (const s of sessions) if (weekStart(s.date) === w) for (const [k, e] of Object.entries(s.entries || {})) {
-    if (exById(k.split(':')[0])?.c) m += e.reduce((t, v) => t + (Number(v[1]) || 0), 0);
-  }
-  return m;
-}
-function renderCardio() {
-  for (const id of ['#sDate', '#cDate']) if (!$(id).value) $(id).value = today();
-  const days = [];
-  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(isoDate(d)); }
-  barChart($('#stepChart'), days.map(d => ({ label: String(parseDate(d).getDate()), y: activity.find(a => a.id === 'steps-' + d)?.steps || 0 })), { line: 8000 });
-  barChart($('#cardioChart'), lastWeeks(8).map(w => ({ label: parseDate(w).toLocaleDateString('nl-BE', { day: 'numeric', month: 'numeric' }), y: cardioMinutesInWeek(w) })), { line: 60 });
-  $('#actList').innerHTML = [...activity].reverse().slice(0, 40).map(a => `<div class="item itemrow"><div><h3>${esc(fmtDate(a.date))}</h3>
-    <div class="k">${a.kind === 'steps' ? `${Number(a.steps).toLocaleString('nl-BE')} stappen` : `${esc(a.type)} · ${a.min} min${a.km ? ` · ${fmtNum(a.km)} km` : ''}`}</div></div>
-    <button class="ghost del danger" data-del="activity" data-id="${esc(a.id)}">×</button></div>`).join('') || '<p class="empty">Nog niets ingevuld.</p>';
-}
-$('#stepForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const date = $('#sDate').value, steps = Math.round(num($('#sSteps').value) || 0);
-  if (!steps) return;
-  const rec = { id: 'steps-' + date, date, kind: 'steps', steps };
-  await db.put('activity', rec);
-  activity = activity.filter(a => a.id !== rec.id).concat(rec).sort((a, b) => a.date.localeCompare(b.date));
-  $('#sSteps').value = ''; renderCardio(); flash('Stappen opgeslagen.');
-});
-$('#cardioForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const min = num($('#cMin').value); if (!min) return;
-  const rec = { id: newId('c'), date: $('#cDate').value, kind: 'cardio', type: $('#cType').value, min, km: num($('#cKm').value) };
-  await db.put('activity', rec);
-  activity = activity.concat(rec).sort((a, b) => a.date.localeCompare(b.date));
-  $('#cMin').value = ''; $('#cKm').value = ''; renderCardio(); flash('Cardio opgeslagen.');
-});
-
-/* ---------- 8. Schema ---------- */
+/* ======================= 7. Schema ======================= */
 function renderPlan() {
-  dayChips('#planTabs', planDay);
+  $('#planTabs').innerHTML = plan.days.map(d => `<button data-d="${esc(d.id)}" aria-pressed="${d.id === planDay}">${esc(d.name)}<small>${d.x.length} oefeningen</small></button>`).join('')
+    + '<button data-newday>+ Dag<small>toevoegen</small></button>';
   const d = dayById(planDay);
-  $('#dayEdit').innerHTML = `<div class="grid2" style="margin:0"><label>Naam van de dag<input class="field" data-day="name" value="${esc(d.name)}"></label><label>Focus<input class="field" data-day="focus" value="${esc(d.focus || '')}"></label></div>`;
-  $('#planList').innerHTML = d.x.map((x, i) => `<div class="pe" data-i="${i}">
-    <label>Oefening<input class="field" data-f="n" value="${esc(x.n)}"></label>
-    <label style="margin-top:8px">Toevoeging<input class="field" data-f="a" value="${esc(x.a || '')}" placeholder="bv. of machine"></label>
-    <div class="grid3"><label>Sets<input class="field" data-f="s" inputmode="numeric" value="${x.s}"></label><label>Reps<input class="field" data-f="r" value="${esc(x.r)}"></label><label>Rust (sec)<input class="field" data-f="rest" inputmode="numeric" value="${x.rest}"></label></div>
-    <label style="margin-top:8px">Tip<input class="field" data-f="t" value="${esc(x.t || '')}"></label>
-    <label style="margin-top:8px">Vervangers (scheiden met komma)<input class="field" data-f="alts" value="${esc((x.alts || []).join(', '))}"></label>
-    <label class="check"><input type="checkbox" data-f="c" ${x.c ? 'checked' : ''}> Cardio (minuten i.p.v. kg en reps)</label>
-    <div class="tools"><button class="ghost" data-mv="-1" ${i === 0 ? 'disabled' : ''}>↑ Omhoog</button><button class="ghost" data-mv="1" ${i === d.x.length - 1 ? 'disabled' : ''}>↓ Omlaag</button><button class="ghost danger" data-rm>Verwijderen</button></div>
-  </div>`).join('');
+  $('#dayEdit').innerHTML = `<label>Naam<input class="field" data-day="name" value="${esc(d.name)}"></label>
+    <label>Focus<input class="field" data-day="focus" value="${esc(d.focus || '')}" placeholder="bv. Borst & rug"></label>
+    <button class="mini danger" id="delDay" style="min-height:46px">Verwijder dag</button>`;
+  $('#planList').innerHTML = d.x.map((x, i) => `<button class="prow" data-edit="${i}">
+      <span class="pn">${i + 1}</span><span><b>${esc(x.n)}</b><small>${x.c ? esc(x.r) : `${x.s} × ${esc(x.r)}`}${x.rest ? ` · rust ${restLabel(x.rest)}` : ''}</small></span><span class="chev">›</span></button>`).join('')
+    || '<p class="empty">Nog geen oefeningen op deze dag.</p>';
   renderAccount();
   db.getKV('lastBackup').then(t => {
-    $('#backupInfo').textContent = (t ? `Laatste backup: ${new Date(t).toLocaleDateString('nl-BE')}. ` : 'Nog geen backup gemaakt. ') + 'Je gegevens staan alleen op dit toestel: maak geregeld een backup.';
+    $('#backupInfo').textContent = (t ? `Laatste backup: ${new Date(t).toLocaleDateString('nl-BE')}. ` : '') + (sync.currentUser() ? 'Je gegevens staan ook veilig online.' : 'Je gegevens staan alleen op dit toestel: maak geregeld een backup.');
   });
 }
-$('#planTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { planDay = b.dataset.d; renderPlan(); } });
+$('#planTabs').addEventListener('click', e => {
+  if (e.target.closest('[data-newday]')) { const d = { id: newId('d'), name: `Dag ${plan.days.length + 1}`, focus: '', x: [] }; plan.days.push(d); planDay = d.id; savePlan(); renderPlan(); return; }
+  const b = e.target.closest('[data-d]'); if (b) { planDay = b.dataset.d; renderPlan(); }
+});
 $('#dayEdit').addEventListener('input', e => { const f = e.target.dataset.day; if (!f) return; dayById(planDay)[f] = e.target.value; savePlan(); });
-$('#planList').addEventListener('input', e => {
-  const card = e.target.closest('.pe'), f = e.target.dataset.f; if (!card || !f) return;
-  const x = dayById(planDay).x[+card.dataset.i], v = e.target.value;
-  if (f === 's') x.s = Math.max(1, Math.min(10, Math.round(num(v) || 1)));
-  else if (f === 'rest') x.rest = Math.max(0, Math.round(num(v) || 0));
-  else if (f === 'c') x.c = e.target.checked;
-  else if (f === 'alts') x.alts = v.split(',').map(s => s.trim()).filter(Boolean);
-  else x[f] = v;
-  savePlan();
+$('#dayEdit').addEventListener('click', async e => {
+  if (!e.target.closest('#delDay')) return;
+  if (plan.days.length < 2) { flash('Je schema heeft minstens één dag nodig.'); return; }
+  const d = dayById(planDay);
+  if (!(await ask(`"${d.name}" verwijderen uit je schema? Je geschiedenis blijft bewaard.`, 'Verwijderen'))) return;
+  plan.days = plan.days.filter(z => z.id !== d.id); planDay = plan.days[0].id;
+  if (state.day === d.id) state.day = plan.days[0].id;
+  savePlan(); saveState(); renderPlan();
 });
-$('#planList').addEventListener('click', async e => {
-  const card = e.target.closest('.pe'); if (!card) return;
-  const list = dayById(planDay).x, i = +card.dataset.i;
-  const mv = e.target.closest('[data-mv]');
-  if (mv) { const j = i + +mv.dataset.mv; [list[i], list[j]] = [list[j], list[i]]; savePlan(); renderPlan(); return; }
-  if (e.target.closest('[data-rm]') && await ask(`"${list[i].n}" uit het schema halen? Je geschiedenis blijft bewaard.`, 'Verwijderen')) { list.splice(i, 1); savePlan(); renderPlan(); }
-});
-function addToPlan(x) {
-  dayById(planDay).x.push(x);
-  savePlan(); renderPlan(); document.querySelector('#planList .pe:last-child')?.scrollIntoView({ block: 'center' });
-}
+$('#planList').addEventListener('click', e => { const r = e.target.closest('[data-edit]'); if (r) editSheet(+r.dataset.edit); });
+
+function addToPlan(x) { dayById(planDay).x.push(x); savePlan(); renderPlan(); document.querySelector('#planList .prow:last-of-type')?.scrollIntoView({ block: 'center' }); }
 $('#addEx').addEventListener('click', () => lib.open({
-  mode: 'add', title: `Oefening toevoegen aan ${dayById(planDay).name}`,
+  mode: 'add', title: `Toevoegen aan ${dayById(planDay).name}`,
   onPick: e => addToPlan({ id: newId('x'), ref: e.id, n: e.name, ...lib.defaultsFor(e), t: '', alts: lib.suggestAlternatives(e) }),
-  onBlank: () => addToPlan({ id: newId('x'), n: 'Nieuwe oefening', s: 3, r: '8-12', rest: 90, t: '', alts: [] }),
+  onBlank: () => { addToPlan({ id: newId('x'), n: 'Nieuwe oefening', s: 3, r: '8-12', rest: 90, t: '', alts: [] }); editSheet(dayById(planDay).x.length - 1); },
 }));
 $('#libBtn').addEventListener('click', () => lib.open({ mode: 'browse', title: 'Oefeningenbibliotheek' }));
 
@@ -450,25 +515,8 @@ $('#tplList').addEventListener('click', async e => {
   $('#tplList').hidden = true; $('#tplBtn').setAttribute('aria-expanded', false);
   renderPlan(); window.scrollTo({ top: 0 }); flash(`Schema "${t.name}" ingeladen.`);
 });
-$('#addDay').addEventListener('click', () => {
-  const d = { id: newId('d'), name: 'Nieuwe dag', focus: '', x: [] };
-  plan.days.push(d); planDay = d.id; savePlan(); renderPlan();
-});
-$('#delDay').addEventListener('click', async () => {
-  if (plan.days.length < 2) { flash('Je schema heeft minstens één dag nodig.'); return; }
-  const d = dayById(planDay);
-  if (!(await ask(`"${d.name}" verwijderen uit je schema? Je geschiedenis blijft bewaard.`, 'Verwijderen'))) return;
-  plan.days = plan.days.filter(z => z.id !== d.id); planDay = plan.days[0].id;
-  if (state.day === d.id) state.day = plan.days[0].id;
-  savePlan(); saveState(); renderPlan();
-});
-$('#resetPlan').addEventListener('click', async () => {
-  if (!(await ask('Je eigen aanpassingen aan het schema gaan verloren. Je trainingen blijven bewaard.', 'Terugzetten'))) return;
-  plan = structuredClone(DEFAULT_PLAN); planDay = plan.days[0].id; state.day = nextDayId();
-  await db.setKV('plan', plan); saveState(); renderPlan(); flash('Standaardschema teruggezet.');
-});
 
-// Backup: alles als JSON-bestand downloaden.
+// Backup
 $('#exportBtn').addEventListener('click', async () => {
   const data = await db.exportAll();
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
@@ -486,22 +534,24 @@ $('#importFile').addEventListener('change', async e => {
     const withPlan = !!data.plan && await ask('Wil je ook het schema uit deze backup overnemen? Kies Annuleren om je huidige schema te houden.', 'Schema overnemen');
     if (!(await ask(`${n} items uit "${file.name}" toevoegen? Bestaande items met dezelfde code worden overschreven.`, 'Toevoegen'))) return;
     const count = await db.importAll(data, { withPlan });
-    await loadAll(); render(); setStatus(); flash(`${count} items teruggezet.`);
+    await loadAll(); render(); flash(`${count} items teruggezet.`);
   } catch (err) { flash(err.message || 'Dit bestand kon niet gelezen worden.'); }
 });
+$('#resetPlan').addEventListener('click', async () => {
+  if (!(await ask('Je eigen aanpassingen aan het schema gaan verloren. Je trainingen blijven bewaard.', 'Terugzetten'))) return;
+  plan = structuredClone(DEFAULT_PLAN); planDay = plan.days[0].id; state.day = nextDayId();
+  await db.setKV('plan', plan); saveState(); renderPlan(); flash('Standaardschema teruggezet.');
+});
 
-/* ---------- account en synchronisatie ---------- */
-const LOGIN_KEY = 'trainingsapp-login-email';   // e-mail waarnaar we een link stuurden (overleeft herladen)
+// Account en synchronisatie
+const LOGIN_KEY = 'trainingsapp-login-email';
 const pendingEmail = () => { try { return localStorage.getItem(LOGIN_KEY); } catch { return null; } };
 const setPending = v => { try { v ? localStorage.setItem(LOGIN_KEY, v) : localStorage.removeItem(LOGIN_KEY); } catch {} };
-
 function renderAccount() {
   const u = sync.currentUser(), pend = !u && pendingEmail();
   $('#loginForm').hidden = !!u || !!pend; $('#codeForm').hidden = !pend; $('#accIn').hidden = !u;
-  // knop rechtsboven
-  const chip = $('#accChip'); chip.hidden = false;
-  chip.textContent = u ? 'Account' : 'Inloggen'; chip.classList.toggle('on', !!u);
-  if (pend) $('#codeInfo').innerHTML = `We stuurden een mail naar <b>${esc(pend)}</b>. Tik op de link in die mail om in te loggen (kijk ook bij spam). Open de mail best op dit toestel.`;
+  $('#accChip').textContent = u ? 'Account' : 'Inloggen'; $('#accChip').classList.toggle('on', !!u);
+  if (pend) $('#codeInfo').innerHTML = `We stuurden een mail naar <b>${esc(pend)}</b>. Tik op de link in die mail om in te loggen (kijk ook bij spam).`;
   if (!u) return;
   setPending(null);
   $('#accWho').textContent = `Ingelogd als ${u.email}`;
@@ -509,17 +559,12 @@ function renderAccount() {
   $('#accSync').textContent = st.status === 'fout' ? `Laatste poging mislukt: ${st.error}` :
     st.lastSync ? `Laatst gesynchroniseerd: ${new Date(st.lastSync).toLocaleString('nl-BE')}` : 'Bezig met synchroniseren…';
 }
-// Melding in de accountkaart zelf, zodat je ze ziet waar je tikt.
-function accMsg(text, isError = false) {
-  const m = $('#accMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', isError);
-}
-// Knop uitschakelen zolang een aanvraag loopt.
+function accMsg(text, isError = false) { const m = $('#accMsg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', isError); }
 async function busy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
-// "Opnieuw sturen" pas na 60 seconden (zo wil Supabase het).
-let cooldown = 0, cdTimer = null;
+let cdTimer = null;
 function startCooldown() {
-  cooldown = 60; clearInterval(cdTimer);
-  const tick = () => { const b = $('#resendBtn'); b.disabled = cooldown > 0; b.textContent = cooldown > 0 ? `Opnieuw sturen (${cooldown})` : 'Opnieuw sturen'; if (cooldown-- <= 0) clearInterval(cdTimer); };
+  let left = 60; clearInterval(cdTimer);
+  const tick = () => { const b = $('#resendBtn'); b.disabled = left > 0; b.textContent = left > 0 ? `Opnieuw sturen (${left})` : 'Opnieuw sturen'; if (left-- <= 0) clearInterval(cdTimer); };
   tick(); cdTimer = setInterval(tick, 1000);
 }
 async function sendLink(email) {
@@ -527,7 +572,6 @@ async function sendLink(email) {
   try { await sync.sendLoginEmail(email); setPending(email); accMsg(''); startCooldown(); renderAccount(); }
   catch (err) { accMsg(err.message, true); }
 }
-// Twee manieren om in te loggen: met een link per mail (standaard) of met een wachtwoord.
 let usePassword = false;
 $('#pwToggle').addEventListener('click', () => {
   usePassword = !usePassword;
@@ -538,15 +582,17 @@ $('#pwToggle').addEventListener('click', () => {
 });
 $('#loginForm').addEventListener('submit', e => {
   e.preventDefault();
-  const email = $('#accEmail').value.trim();
-  if (!email) return;
+  const email = $('#accEmail').value.trim(); if (!email) return;
   if (!usePassword) { busy($('#sendBtn'), () => sendLink(email)); return; }
   busy($('#sendBtn'), async () => {
     accMsg('Inloggen…');
-    try { await sync.loginWithPassword(email, $('#accPass').value); $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Ingelogd. Je gegevens worden gesynchroniseerd.'); }
+    try { await sync.loginWithPassword(email, $('#accPass').value); $('#accPass').value = ''; accMsg(''); renderAccount(); flash('Ingelogd.'); }
     catch (err) { accMsg(err.message, true); }
   });
 });
+$('#codeForm').addEventListener('submit', e => e.preventDefault());
+$('#resendBtn').addEventListener('click', () => busy($('#resendBtn'), () => sendLink(pendingEmail())));
+$('#otherEmail').addEventListener('click', () => { setPending(null); accMsg(''); renderAccount(); $('#accEmail').focus(); });
 $('#pwForm').addEventListener('submit', e => {
   e.preventDefault();
   const pw = $('#newPass').value;
@@ -556,55 +602,156 @@ $('#pwForm').addEventListener('submit', e => {
     catch (err) { accMsg(err.message, true); }
   });
 });
-$('#codeForm').addEventListener('submit', e => e.preventDefault());
-$('#resendBtn').addEventListener('click', () => busy($('#resendBtn'), () => sendLink(pendingEmail())));
-$('#otherEmail').addEventListener('click', () => { setPending(null); accMsg(''); renderAccount(); $('#accEmail').focus(); });
-$('#accChip').addEventListener('click', () => { show('plan'); setTimeout(() => $('#account').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); });
 $('#syncBtn').addEventListener('click', () => sync.sync());
 $('#logoutBtn').addEventListener('click', async () => {
   if (!(await ask('Uitloggen? Je gegevens blijven op dit toestel, maar worden niet meer gesynchroniseerd.', 'Uitloggen'))) return;
   await sync.logout(); renderAccount();
 });
+$('#accChip').addEventListener('click', () => { show('plan'); setTimeout(() => $('#account').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); });
 
-/* ---------- 9. rusttimer ---------- */
-let tEnd = 0, tInt = null;
+/* ======================= 8. onderpaneel (sheet) ======================= */
+function openSheet(title, html) {
+  $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
+  $('#sheet').hidden = false; document.body.classList.add('noscroll');
+  setTimeout(() => $('#sheetBody').querySelector('[autofocus]')?.focus(), 80);
+}
+function closeSheet() { $('#sheet').hidden = true; document.body.classList.remove('noscroll'); }
+$('#sheetClose').addEventListener('click', closeSheet);
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+// Snel toevoegen: menu en de drie formulieren
+const quickMenu = () => openSheet('Snel toevoegen', `<div class="qgrid">
+    <button data-quick="weight">Gewicht<small>en metingen</small></button>
+    <button data-quick="steps">Stappen<small>van vandaag</small></button>
+    <button data-quick="cardio">Cardio<small>fiets, lopen, …</small></button>
+    <button data-quick="train">Training<small>start ${esc(dayById(state.day).name)}</small></button></div>`);
+$('#fab').addEventListener('click', quickMenu);
+function quick(kind) {
+  if (kind === 'train') { closeSheet(); show('train'); return; }
+  const date = `<label style="margin-top:12px">Datum<input type="date" id="qDate" class="field" value="${today()}" max="${today()}"></label>`;
+  if (kind === 'weight') {
+    const last = body.filter(b => b.weight != null).at(-1);
+    openSheet('Gewicht', `<input id="qW" class="bignum" inputmode="decimal" placeholder="${last ? fmtNum(last.weight) : '0,0'}" aria-label="Gewicht in kg" autofocus>
+      <p class="hint" style="text-align:center">kilogram${last ? ` · vorige keer ${fmtNum(last.weight)} kg` : ''}</p>
+      <details style="margin-top:10px"><summary class="hint">Ook metingen en doel invullen</summary>
+        <div class="grid2"><label>Taille (cm)<input id="qWaist" inputmode="decimal" class="field"></label><label>Borst (cm)<input id="qChest" inputmode="decimal" class="field"></label>
+        <label>Arm (cm)<input id="qArm" inputmode="decimal" class="field"></label><label>Doelgewicht (kg)<input id="qGoal" inputmode="decimal" class="field" value="${goal ?? ''}"></label></div></details>
+      ${date}<button class="primary" id="qSave">Opslaan</button>`);
+  }
+  if (kind === 'steps') {
+    openSheet('Stappen', `<input id="qS" class="bignum" inputmode="numeric" placeholder="8000" aria-label="Aantal stappen" autofocus>
+      <div class="pills">${[5000, 8000, 10000, 12000].map(n => `<button class="chip" data-fill="${n}">${n.toLocaleString('nl-BE')}</button>`).join('')}</div>${date}
+      <button class="primary" id="qSave">Opslaan</button>`);
+  }
+  if (kind === 'cardio') {
+    const types = ['Fiets', 'Incline walk', 'Wandelen', 'Lopen', 'Roeier', 'Crosstrainer', 'Zwemmen', 'Andere'];
+    openSheet('Cardio', `<div class="pills" id="qTypes">${types.map((t, i) => `<button class="chip${i ? '' : ' on'}" data-type="${t}">${t}</button>`).join('')}</div>
+      <div class="grid2"><label>Minuten<input id="qMin" class="bignum" style="font-size:34px" inputmode="numeric" placeholder="30" autofocus></label>
+      <label>Kilometer<input id="qKm" class="bignum" style="font-size:34px" inputmode="decimal" placeholder="–"></label></div>${date}
+      <button class="primary" id="qSave">Opslaan</button>`);
+  }
+  $('#qSave').onclick = () => saveQuick(kind);
+}
+document.addEventListener('click', e => { const q = e.target.closest('[data-quick]'); if (q) quick(q.dataset.quick); });
+$('#sheetBody').addEventListener('click', e => {
+  const f = e.target.closest('[data-fill]'); if (f) { $('#qS').value = f.dataset.fill; return; }
+  const t = e.target.closest('[data-type]'); if (t) { for (const b of document.querySelectorAll('#qTypes .chip')) b.classList.toggle('on', b === t); }
+});
+async function saveQuick(kind) {
+  const date = $('#qDate').value || today();
+  if (kind === 'weight') {
+    const g = num($('#qGoal')?.value);
+    if (g !== goal && $('#qGoal')?.value !== undefined) { goal = g; await db.setKV('goal', goal); }
+    const fields = { weight: num($('#qW').value), waist: num($('#qWaist').value), chest: num($('#qChest').value), arm: num($('#qArm').value) };
+    if (Object.values(fields).every(v => v == null)) { if (g != null) { closeSheet(); render(); flash('Doelgewicht bewaard.'); } else $('#qW').focus(); return; }
+    const old = body.find(b => b.date === date) || { id: 'b-' + date, date };
+    const rec = { ...old }; for (const [k, v] of Object.entries(fields)) if (v != null) rec[k] = v;
+    await db.put('body', rec);
+    body = body.filter(b => b.id !== rec.id).concat(rec).sort((a, b) => a.date.localeCompare(b.date));
+    flash('Meting opgeslagen.');
+  }
+  if (kind === 'steps') {
+    const steps = Math.round(num($('#qS').value) || 0); if (!steps) { $('#qS').focus(); return; }
+    const rec = { id: 'steps-' + date, date, kind: 'steps', steps };
+    await db.put('activity', rec);
+    activity = activity.filter(a => a.id !== rec.id).concat(rec).sort((a, b) => a.date.localeCompare(b.date));
+    flash('Stappen opgeslagen.');
+  }
+  if (kind === 'cardio') {
+    const min = num($('#qMin').value); if (!min) { $('#qMin').focus(); return; }
+    const rec = { id: newId('c'), date, kind: 'cardio', type: document.querySelector('#qTypes .chip.on')?.dataset.type || 'Andere', min, km: num($('#qKm').value) };
+    await db.put('activity', rec);
+    activity = activity.concat(rec).sort((a, b) => a.date.localeCompare(b.date));
+    flash('Cardio opgeslagen.');
+  }
+  closeSheet(); render();
+}
+
+// Een oefening uit het schema bewerken
+function editSheet(i) {
+  const list = dayById(planDay).x, x = list[i]; if (!x) return;
+  openSheet('Oefening bewerken', `
+    <label>Naam<input class="field" id="eN" value="${esc(x.n)}"></label>
+    <div class="grid3"><label>Sets<input class="field" id="eS" inputmode="numeric" value="${x.s}"></label><label>Reps<input class="field" id="eR" value="${esc(x.r)}"></label><label>Rust (s)<input class="field" id="eRest" inputmode="numeric" value="${x.rest}"></label></div>
+    <label style="margin-top:10px">Toevoeging<input class="field" id="eA" value="${esc(x.a || '')}" placeholder="bv. of machine"></label>
+    <label style="margin-top:10px">Tip<input class="field" id="eT" value="${esc(x.t || '')}"></label>
+    <label style="margin-top:10px">Vervangers (scheiden met komma)<input class="field" id="eAlts" value="${esc((x.alts || []).join(', '))}"></label>
+    <label class="check"><input type="checkbox" id="eC" ${x.c ? 'checked' : ''}> Cardio (minuten i.p.v. kg en reps)</label>
+    <button class="ghost wide" id="eRef">${x.ref ? 'Andere oefening uit de bibliotheek kiezen' : 'Koppel aan de bibliotheek (foto\'s en uitleg)'}</button>
+    <div class="row"><button class="ghost" id="eUp" ${i === 0 ? 'disabled' : ''}>↑ Omhoog</button><button class="ghost" id="eDown" ${i === list.length - 1 ? 'disabled' : ''}>↓ Omlaag</button><button class="ghost danger" id="eDel">Verwijderen</button></div>
+    <button class="primary" id="eSave">Klaar</button>`);
+  const apply = () => {
+    x.n = $('#eN').value.trim() || x.n; x.s = Math.max(1, Math.min(10, Math.round(num($('#eS').value) || 1)));
+    x.r = $('#eR').value.trim() || x.r; x.rest = Math.max(0, Math.round(num($('#eRest').value) || 0));
+    x.a = $('#eA').value.trim(); x.t = $('#eT').value.trim(); x.c = $('#eC').checked;
+    x.alts = $('#eAlts').value.split(',').map(s => s.trim()).filter(Boolean);
+    savePlan();
+  };
+  $('#eSave').onclick = () => { apply(); closeSheet(); renderPlan(); };
+  $('#eUp').onclick = () => { apply(); [list[i - 1], list[i]] = [list[i], list[i - 1]]; savePlan(); renderPlan(); editSheet(i - 1); };
+  $('#eDown').onclick = () => { apply(); [list[i + 1], list[i]] = [list[i], list[i + 1]]; savePlan(); renderPlan(); editSheet(i + 1); };
+  $('#eDel').onclick = async () => { if (await ask(`"${x.n}" uit het schema halen? Je geschiedenis blijft bewaard.`, 'Verwijderen')) { list.splice(i, 1); savePlan(); closeSheet(); renderPlan(); } };
+  $('#eRef').onclick = () => { apply(); const base = x.ref && lib.exercise(x.ref);
+    lib.open({ mode: 'swap', title: 'Oefening kiezen', muscle: base?.primary_muscles[0] || '', similarTo: base?.id,
+      onPick: e => { x.ref = e.id; x.n = e.name; x.alts = lib.suggestAlternatives(e); savePlan(); renderPlan(); editSheet(i); } }); };
+}
+
+/* ======================= 9. rusttimer ======================= */
+let tEnd = 0, tTotal = 0, tInt = null;
 function startTimer(sec, name) {
-  tEnd = Date.now() + sec * 1000; $('#tLbl').textContent = 'Rust na ' + name;
+  tTotal = sec; tEnd = Date.now() + sec * 1000; $('#tLbl').textContent = 'Rust na ' + name;
   $('#timer').classList.add('on'); $('#timer').classList.remove('end');
   clearInterval(tInt); tick(); tInt = setInterval(tick, 250);
 }
 function tick() {
   const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
   $('#tLeft').textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`;
+  $('#tFill').style.width = `${tTotal ? 100 - (left / tTotal) * 100 : 100}%`;
   if (!left) { clearInterval(tInt); $('#timer').classList.add('end'); $('#tLbl').textContent = 'Volgende set!'; try { navigator.vibrate?.([300, 120, 300]); } catch {} }
 }
-$('#tAdd').addEventListener('click', () => { tEnd = Math.max(tEnd, Date.now()) + 30000; $('#timer').classList.remove('end'); clearInterval(tInt); tInt = setInterval(tick, 250); tick(); });
+const nudge = s => { tEnd = Math.max(Date.now(), tEnd + s * 1000); tTotal = Math.max(tTotal, Math.ceil((tEnd - Date.now()) / 1000)); $('#timer').classList.remove('end'); clearInterval(tInt); tInt = setInterval(tick, 250); tick(); };
+$('#tAdd').addEventListener('click', () => nudge(15));
+$('#tMin').addEventListener('click', () => nudge(-15));
 $('#tStop').addEventListener('click', () => { clearInterval(tInt); $('#timer').classList.remove('on'); });
 
-/* ---------- 10. opstarten ---------- */
-// Grafieken opnieuw tekenen als het scherm draait of van grootte verandert.
-addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout(() => { if (view !== 'train' && view !== 'plan') render(); }, 200); });
+/* ======================= 10. opstarten ======================= */
+addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout(() => { if (view === 'progress' || view === 'start') render(); }, 200); });
 
 (async () => {
-  if (db.IS_STAGING) {               // testversie: oranje balk, zodat je ze niet verwart
-    document.body.classList.add('staging');
-    document.querySelector('meta[name=theme-color]').content = '#ff6a1f';
-  }
+  if (db.IS_STAGING) { $('#envPill').hidden = false; }
   await loadAll();
   lib.init();
-  show('train'); setStatus(); renderAccount();
-  // Bibliotheek op de achtergrond laden (uit de cache, of van de server als die ouder is dan een week).
-  lib.load().then(() => { if (view === 'train') renderTrain(); }).catch(() => {});
+  show('start'); setStatus(); renderAccount();
   db.askPersistent();
-  // Synchronisatie starten: bij nieuwe gegevens van de server alles opnieuw laden en tekenen.
+  lib.load().then(() => { if (view === 'train') renderTrain(); }).catch(() => {});
   sync.start({
     onStatus: () => { setStatus(); renderAccount(); },
     onData: async () => {
       await loadAll(); setStatus();
-      const typing = document.activeElement?.matches?.('input, select') ;
-      if (view !== 'plan' && !typing) render();
+      const typing = document.activeElement?.matches?.('input, select');
+      if (!typing && $('#sheet').hidden) render();
     },
   });
-  // De service worker zorgt dat de app offline werkt en installeerbaar is.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

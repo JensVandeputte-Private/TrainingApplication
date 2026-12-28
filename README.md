@@ -9,8 +9,8 @@ Een PWA is een gewone website met twee extra bestanden. Daardoor kan je hem inst
 | Bestand | Wat het doet |
 | --- | --- |
 | `index.html` | De structuur: vier schermen (Vandaag, Training, Voortgang, Schema), de navigatie, de rusttimer en de panelen. Bijna leeg: de inhoud tekent JavaScript erin. |
-| `styles.css` | Het uiterlijk: donker en sportief. De kleuren staan bovenaan als variabelen. |
-| `fonts/` | Het lettertype Barlow Condensed (OFL), mee in de app zodat het offline werkt. |
+| `styles.css` | Het uiterlijk, geïnspireerd op het Revolut-ontwerpsysteem uit [awesome-design-md](https://github.com/VoltAgent/awesome-design-md): zwart canvas, pill-knoppen, kobaltviolet accent. De kleuren staan bovenaan als variabelen. |
+| `fonts/` | Het lettertype Inter (OFL), mee in de app zodat het offline werkt. |
 | `js/app.js` | De logica: wat er gebeurt als je tikt, typt of opslaat. In de kop staat de inhoudstafel. |
 | `js/db.js` | De opslag, in **IndexedDB**: een kleine database in je browser. |
 | `js/plan.js` | Het standaardschema. Wordt alleen de eerste keer gebruikt. |

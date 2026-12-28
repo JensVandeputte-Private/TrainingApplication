@@ -835,5 +835,20 @@ addEventListener('resize', () => { clearTimeout(render.t); render.t = setTimeout
       if (!typing && $('#sheet').hidden) render();
     },
   });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Service worker: maakt de app offline beschikbaar en installeerbaar.
+  // Staat er een nieuwe versie online, dan neemt die het over en herladen we één keer, zodat je meteen de nieuwe app ziet.
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      // niet herladen terwijl je iets aan het invullen bent: dan pas bij de volgende keer openen
+      if (document.activeElement?.matches?.('input, textarea') || !$('#sheet').hidden) return;
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      // bij het terug openen van de app even kijken of er een update is
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  }
 })();
